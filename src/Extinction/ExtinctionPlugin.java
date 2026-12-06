@@ -58,6 +58,7 @@ import mindustry.game.EventType.PlayEvent;
 import mindustry.game.EventType.PlayerJoin;
 import mindustry.game.EventType.PlayerLeave;
 import mindustry.game.EventType.Trigger;
+import mindustry.game.EventType.UnitCreateEvent;
 import mindustry.game.EventType.WorldLoadEvent;
 import mindustry.game.Team;
 import mindustry.gen.Player;
@@ -352,6 +353,10 @@ public class ExtinctionPlugin extends Plugin {
 
         Events.on(BlockBuildEndEvent.class, event -> {
             buildCheckpoints.handleBlockBuilt(event);
+        });
+
+        Events.on(UnitCreateEvent.class, event -> {
+            buildCheckpoints.handleUnitCreated(event);
         });
 
         Events.on(PlayEvent.class, event -> {
