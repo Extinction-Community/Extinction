@@ -44,6 +44,11 @@ public final class BuildCheckpoints {
         buildOrders.get(team.id).add(step);
     }
 
+    private void addUnitGroupStep(String name, ObjectSet<UnitType> units, Team team) {
+        addStep(new UnitGroupStep(unitGroups.size), name, team);
+        addUnitGroup(units);
+    }
+
     // TODO: more build orders
     public void scheduleDomeRush(Team team) {
         if (!buildOrders.containsKey(team.id)) {
@@ -58,24 +63,20 @@ public final class BuildCheckpoints {
         addStep(new BlockStep(Blocks.siliconCrucible), "Crucible", team);
         addStep(new BlockStep(Blocks.overdriveDome), "Overdrive Dome", team);
 
-        addStep(new UnitGroupStep(unitGroups.size), "Offensive T2", team);
-        addUnitGroup(ObjectSet.with(
-                UnitTypes.atrax, UnitTypes.mace));
+        addUnitGroupStep("Offensive T2", ObjectSet.with(
+                UnitTypes.atrax, UnitTypes.mace), team);
 
-        addStep(new UnitGroupStep(unitGroups.size), "T3", team);
-        addUnitGroup(ObjectSet.with(
+        addUnitGroupStep("T3", ObjectSet.with(
                 UnitTypes.fortress, UnitTypes.quasar, UnitTypes.spiroct, UnitTypes.zenith,
-                UnitTypes.mega, UnitTypes.bryde, UnitTypes.cyerce));
+                UnitTypes.mega, UnitTypes.bryde, UnitTypes.cyerce), team);
 
-        addStep(new UnitGroupStep(unitGroups.size), "T4", team);
-        addUnitGroup(ObjectSet.with(
+        addUnitGroupStep("T4", ObjectSet.with(
                 UnitTypes.scepter, UnitTypes.vela, UnitTypes.arkyid, UnitTypes.antumbra,
-                UnitTypes.quad, UnitTypes.sei, UnitTypes.aegires));
+                UnitTypes.quad, UnitTypes.sei, UnitTypes.aegires), team);
 
-        addStep(new UnitGroupStep(unitGroups.size), "T5", team);
-        addUnitGroup(ObjectSet.with(
+        addUnitGroupStep("T5", ObjectSet.with(
                 UnitTypes.reign, UnitTypes.corvus, UnitTypes.toxopid, UnitTypes.eclipse,
-                UnitTypes.oct, UnitTypes.omura, UnitTypes.navanax));
+                UnitTypes.oct, UnitTypes.omura, UnitTypes.navanax), team);
     }
 
     public void showCheckpoints(Player player) {
