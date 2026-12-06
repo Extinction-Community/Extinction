@@ -11,10 +11,10 @@ import mindustry.gen.Player;
 
 public final class BuildCheckpoints {
     private final Seq<ObjectSet<UnitType>> unitGroups = new Seq<>();
-    private final int offensiveT2Group;
-    private final int t3Group;
-    private final int t4Group;
-    private final int t5Group;
+    private int offensiveT2Group;
+    private int t3Group;
+    private int t4Group;
+    private int t5Group;
 
     private final ObjectMap<Integer, ObjectSet<Step>> buildOrders = new ObjectMap<Integer, ObjectSet<Step>>();
     private final ObjectMap<Step, String> stepNames = new ObjectMap<Step, String>();
@@ -25,6 +25,14 @@ public final class BuildCheckpoints {
 
     public BuildCheckpoints(RoundTime roundTime) {
         this.roundTime = roundTime;
+    }
+
+    // The unit groups are filled on first use, not in the constructor: the plugin object is created
+    // before the game has loaded its units.
+    private void ensureUnitGroups() {
+        if (unitGroups.size > 0) {
+            return;
+        }
 
         offensiveT2Group = addUnitGroup(ObjectSet.with(
                 UnitTypes.atrax, UnitTypes.mace));
@@ -51,6 +59,8 @@ public final class BuildCheckpoints {
     }
 
     private Integer getUnitGroup(UnitType unit) {
+        ensureUnitGroups();
+
         int groupIndex = 0;
         for (ObjectSet<UnitType> group : unitGroups) {
             if (group.contains(unit)) {
@@ -69,6 +79,8 @@ public final class BuildCheckpoints {
 
     // TODO: more build orders
     public void scheduleDomeRush(Team team) {
+        ensureUnitGroups();
+
         if (!buildOrders.containsKey(team.id)) {
             buildOrders.put(team.id, new ObjectSet<Step>());
             completedStepsLog.put(team.id, "");
