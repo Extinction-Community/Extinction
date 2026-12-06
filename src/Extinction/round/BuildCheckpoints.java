@@ -27,6 +27,11 @@ public final class BuildCheckpoints {
         unitGroups.add(units);
     }
 
+    public void beginRound() {
+        completedStepsLog.clear();
+        stepNames.clear();
+    }
+
     private Integer getUnitGroup(UnitType unit) {
         int groupIndex = 0;
         for (ObjectSet<UnitType> group : unitGroups) {

@@ -633,6 +633,7 @@ public class ExtinctionPlugin extends Plugin {
         playtime.beginRound();
         attrition.beginRound();
         fullAssault.beginRound();
+        buildCheckpoints.beginRound();
         invites.beginRound();
         roundEnd.beginRound();
         roundTime.beginRound();
