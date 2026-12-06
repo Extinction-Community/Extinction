@@ -47,6 +47,7 @@ public final class BuildCheckpoints {
     public void beginRound() {
         completedStepsLog.clear();
         stepNames.clear();
+        buildOrders.clear();
     }
 
     private Integer getUnitGroup(UnitType unit) {
