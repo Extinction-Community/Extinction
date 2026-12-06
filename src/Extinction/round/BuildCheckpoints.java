@@ -10,7 +10,11 @@ import mindustry.world.Block;
 import mindustry.gen.Player;
 
 public final class BuildCheckpoints {
-    private static final Seq<ObjectSet<UnitType>> unitGroups = new Seq<>();
+    private final Seq<ObjectSet<UnitType>> unitGroups = new Seq<>();
+    private int offensiveT2Group;
+    private int t3Group;
+    private int t4Group;
+    private int t5Group;
 
     private final ObjectMap<Integer, ObjectSet<Step>> buildOrders = new ObjectMap<Integer, ObjectSet<Step>>();
     private final ObjectMap<Step, String> stepNames = new ObjectMap<Step, String>();
@@ -23,11 +27,40 @@ public final class BuildCheckpoints {
         this.roundTime = roundTime;
     }
 
-    private void addUnitGroup(ObjectSet<UnitType> units) {
+    // The unit groups are filled on first use, not in the constructor: the plugin object is created
+    // before the game has loaded its units.
+    private void ensureUnitGroups() {
+        if (unitGroups.size > 0) {
+            return;
+        }
+
+        offensiveT2Group = addUnitGroup(ObjectSet.with(
+                UnitTypes.atrax, UnitTypes.mace));
+        t3Group = addUnitGroup(ObjectSet.with(
+                UnitTypes.fortress, UnitTypes.quasar, UnitTypes.spiroct, UnitTypes.zenith,
+                UnitTypes.mega, UnitTypes.bryde, UnitTypes.cyerce));
+        t4Group = addUnitGroup(ObjectSet.with(
+                UnitTypes.scepter, UnitTypes.vela, UnitTypes.arkyid, UnitTypes.antumbra,
+                UnitTypes.quad, UnitTypes.sei, UnitTypes.aegires));
+        t5Group = addUnitGroup(ObjectSet.with(
+                UnitTypes.reign, UnitTypes.corvus, UnitTypes.toxopid, UnitTypes.eclipse,
+                UnitTypes.oct, UnitTypes.omura, UnitTypes.navanax));
+    }
+
+    private int addUnitGroup(ObjectSet<UnitType> units) {
         unitGroups.add(units);
+        return unitGroups.size - 1;
+    }
+
+    public void beginRound() {
+        completedStepsLog.clear();
+        stepNames.clear();
+        buildOrders.clear();
     }
 
     private Integer getUnitGroup(UnitType unit) {
+        ensureUnitGroups();
+
         int groupIndex = 0;
         for (ObjectSet<UnitType> group : unitGroups) {
             if (group.contains(unit)) {
@@ -44,13 +77,10 @@ public final class BuildCheckpoints {
         buildOrders.get(team.id).add(step);
     }
 
-    private void addUnitGroupStep(String name, ObjectSet<UnitType> units, Team team) {
-        addStep(new UnitGroupStep(unitGroups.size), name, team);
-        addUnitGroup(units);
-    }
-
     // TODO: more build orders
     public void scheduleDomeRush(Team team) {
+        ensureUnitGroups();
+
         if (!buildOrders.containsKey(team.id)) {
             buildOrders.put(team.id, new ObjectSet<Step>());
             completedStepsLog.put(team.id, "");
@@ -63,20 +93,10 @@ public final class BuildCheckpoints {
         addStep(new BlockStep(Blocks.siliconCrucible), "Crucible", team);
         addStep(new BlockStep(Blocks.overdriveDome), "Overdrive Dome", team);
 
-        addUnitGroupStep("Offensive T2", ObjectSet.with(
-                UnitTypes.atrax, UnitTypes.mace), team);
-
-        addUnitGroupStep("T3", ObjectSet.with(
-                UnitTypes.fortress, UnitTypes.quasar, UnitTypes.spiroct, UnitTypes.zenith,
-                UnitTypes.mega, UnitTypes.bryde, UnitTypes.cyerce), team);
-
-        addUnitGroupStep("T4", ObjectSet.with(
-                UnitTypes.scepter, UnitTypes.vela, UnitTypes.arkyid, UnitTypes.antumbra,
-                UnitTypes.quad, UnitTypes.sei, UnitTypes.aegires), team);
-
-        addUnitGroupStep("T5", ObjectSet.with(
-                UnitTypes.reign, UnitTypes.corvus, UnitTypes.toxopid, UnitTypes.eclipse,
-                UnitTypes.oct, UnitTypes.omura, UnitTypes.navanax), team);
+        addStep(new UnitGroupStep(offensiveT2Group), "Offensive T2", team);
+        addStep(new UnitGroupStep(t3Group), "T3", team);
+        addStep(new UnitGroupStep(t4Group), "T4", team);
+        addStep(new UnitGroupStep(t5Group), "T5", team);
     }
 
     public void showCheckpoints(Player player) {

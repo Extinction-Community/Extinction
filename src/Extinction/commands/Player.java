@@ -109,7 +109,7 @@ public final class Player {
                                                 ctx.getInt("count", Leaderboard.DEFAULT_COUNT)));
 
                 commands.command("checkpoints").client()
-                                .description("Show how fast you did different parts (first ariblast drill, first dome etc.) in your build order")
+                                .description("Show how fast you did different parts (first airblast drill, first dome etc.) in your build order")
                                 .run(ctx -> buildCheckpoints.showCheckpoints(ctx.sender()));
 
                 // Replaces vanilla /help: CommandHandler.register drops the earlier command of
