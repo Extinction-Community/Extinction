@@ -32,6 +32,7 @@ import Extinction.players.Playtime;
 import Extinction.players.StoredPlayers;
 import Extinction.players.PlayerStats;
 import Extinction.round.Attrition;
+import Extinction.round.BuildCheckpoints;
 import Extinction.round.CoreCapture;
 import Extinction.round.Elimination;
 import Extinction.round.ExtinctionWave;
@@ -52,6 +53,7 @@ import Extinction.vpn.VpnScan;
 import arc.Events;
 import arc.util.CommandHandler;
 import arc.util.Log;
+import mindustry.game.EventType.BlockBuildEndEvent;
 import mindustry.game.EventType.PlayEvent;
 import mindustry.game.EventType.PlayerJoin;
 import mindustry.game.EventType.PlayerLeave;
@@ -110,6 +112,8 @@ public class ExtinctionPlugin extends Plugin {
             new ExtinctionWave(roundTime, hexes, coreCapture, elimination, roundEnd);
 
     private final FullAssault fullAssault = new FullAssault(roundTime, hexes);
+
+    private final BuildCheckpoints buildCheckpoints = new BuildCheckpoints(roundTime);
 
     private final TrainingRestart trainingRestart =
             new TrainingRestart(seeds, roundTime, hexes, teams, referee);
@@ -346,6 +350,10 @@ public class ExtinctionPlugin extends Plugin {
             }
         });
 
+        Events.on(BlockBuildEndEvent.class, event -> {
+            buildCheckpoints.handleBlockBuilt(event);
+        });
+
         Events.on(PlayEvent.class, event -> {
             referee.begin();
 
@@ -580,7 +588,7 @@ public class ExtinctionPlugin extends Plugin {
         // No locked account in any /play picker (an invite is a
         // menu, which the lock's command gate cannot refuse).
         playMenu.excludeFromPickers(player -> playerLock.isLocked(player.uuid()) || warnings.busy(player));
-        Extinction.commands.Player.register(handler, playMenu, spectateMenu, roundEnd, roundTime, historyMenu, playerStats, leaderboard, fullAssault, invites, trainingRestart);
+        Extinction.commands.Player.register(handler, playMenu, spectateMenu, roundEnd, roundTime, historyMenu, playerStats, leaderboard, fullAssault, invites, trainingRestart, buildCheckpoints);
 
         // On a match server, replace vanilla /t so a ranked match can invert it
         // for casting admins. The hub keeps vanilla /t untouched. Registering
