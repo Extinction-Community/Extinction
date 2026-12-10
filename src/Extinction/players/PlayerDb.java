@@ -179,6 +179,7 @@ public final class PlayerDb {
             );
 
             MatchHistory.createSchema(statement);
+            ModerationHistory.createSchema(statement);
         }
 
         Log.info(

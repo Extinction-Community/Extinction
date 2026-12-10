@@ -19,6 +19,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -39,6 +40,8 @@ public final class PlayerLockTest {
     static final String BLANK = uuid(8);
     static final String NOBODY = uuid(9);
     static final String ONLINE = uuid(10);
+    static final String REASONED = uuid(11);
+    static final String NO_REASON = uuid(12);
 
     static final String HEADER = "# Evict lock list - written by the hub, read by the match servers. Do not edit by hand.";
     static final String OLD_LOCKED_LINE = "locked\t" + OLD_LOCKED + "\t1700000000000\t203.0.113.7\tvpnapi: vpn / ip-api: proxy\t[red]Old Name";
@@ -98,6 +101,7 @@ public final class PlayerLockTest {
         checkOnlineTarget(lock, events, parked);
         checkFree(lock, events, released);
         checkGate(lock, events);
+        checkReason(lock, events);
 
         // A restart reads every kind back, and the worker run finds one lock of each kind.
         PlayerLock restarted = new PlayerLock(true, () -> "", null, null, null);
@@ -260,6 +264,36 @@ public final class PlayerLockTest {
         require(lock.isLockedByHand(HAND) && handLocked.messages.equals(List.of(HAND_CHAT))
                 && handLocked.name.startsWith(PlayerLock.NAME_PREFIX), "it stays locked and is told the text for a lock set by hand");
         require(onboarded.isEmpty(), "neither join is onboarded");
+    }
+
+    // A reason, which only Discord gives, goes into the event for the ban log and nowhere else.
+    static void checkReason(PlayerLock lock, List<PlayerLock.Event> events) throws Exception {
+        Path file = LockList.HUB_FILE.toPath();
+        int before = events.size();
+        Vars.netServer.admins.updatePlayerJoined(REASONED, "198.51.100.50", "With Reason");
+        PlayerLock.LockResult result = lock.lockByHand(REASONED, "Mod", "  griefing  ");
+        require(result.locked() && result.line().equals("With Reason (" + REASONED + ") was locked."), "a lock with a reason answers like one without");
+        require(events.size() == before + 1 && events.get(before).kind() == PlayerLock.Event.Kind.LOCKED_BY_HAND
+                && events.get(before).reason().equals("griefing"), "its event carries the reason, trimmed");
+        LockList.Entry stored = LockList.read(LockList.HUB_FILE).locked().get(REASONED);
+        String line = "locked\t" + REASONED + "\t" + stored.sinceMillis() + "\t198.51.100.50\tflagged by Mod\tWith Reason\tMod";
+        require(line.split("\t", -1).length == 7 && lines(file).contains(line),
+                "its line in the list is the one without a reason: seven fields, flagged by Mod");
+        for (String written : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+            require(!written.contains("griefing"), "the reason is not written to the list");
+        }
+
+        Vars.netServer.admins.updatePlayerJoined(NO_REASON, "198.51.100.51", "No Reason");
+        require(lock.lockByHand(NO_REASON, "Mod", null).locked() && events.get(before + 1).reason().isEmpty(),
+                "no reason at all is an empty one");
+
+        // Every other event of this run was made without a reason: the two-argument lock, the gate's lock and join, the frees.
+        Set<PlayerLock.Event.Kind> kinds = EnumSet.noneOf(PlayerLock.Event.Kind.class);
+        for (int index = 0; index < before; index++) {
+            kinds.add(events.get(index).kind());
+            require(events.get(index).reason().isEmpty(), "an event made without a reason carries an empty one: " + events.get(index).kind());
+        }
+        require(kinds.equals(EnumSet.allOf(PlayerLock.Event.Kind.class)), "and every kind of event was among them");
     }
 
     // Run two folders below the hub's, as on the server: the list is the one the hub run left.

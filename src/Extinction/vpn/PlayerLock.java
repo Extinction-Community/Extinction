@@ -51,8 +51,17 @@ public final class PlayerLock {
     private static final float STATUS_DURATION_TICKS = 5f * 60f;
 
     // One lock event for the ban log: verdict and joins are set for a lock or a locked account's join, the actor for a free
-    // and for a lock set by hand.
-    public record Event(Kind kind, String name, String uuid, String ip, VpnVerdict verdict, int joins, String actor) {
+    // and for a lock set by hand. The reason is set only for a lock set by hand, when one was given.
+    public record Event(
+            Kind kind,
+            String name,
+            String uuid,
+            String ip,
+            VpnVerdict verdict,
+            int joins,
+            String actor,
+            String reason
+    ) {
 
         public enum Kind {
             LOCKED,
@@ -62,19 +71,23 @@ public final class PlayerLock {
         }
 
         public static Event locked(String name, String uuid, String ip, VpnVerdict verdict, int joins) {
-            return new Event(Kind.LOCKED, name, uuid, ip, verdict, joins, "");
+            return new Event(Kind.LOCKED, name, uuid, ip, verdict, joins, "", "");
         }
 
         public static Event lockedByHand(String name, String uuid, String ip, String actor) {
-            return new Event(Kind.LOCKED_BY_HAND, name, uuid, ip, null, 0, actor);
+            return lockedByHand(name, uuid, ip, actor, "");
+        }
+
+        public static Event lockedByHand(String name, String uuid, String ip, String actor, String reason) {
+            return new Event(Kind.LOCKED_BY_HAND, name, uuid, ip, null, 0, actor, reason);
         }
 
         public static Event joined(String name, String uuid, String ip, VpnVerdict verdict, int joins) {
-            return new Event(Kind.JOINED, name, uuid, ip, verdict, joins, "");
+            return new Event(Kind.JOINED, name, uuid, ip, verdict, joins, "", "");
         }
 
         public static Event freed(String name, String uuid, String ip, String actor) {
-            return new Event(Kind.FREED, name, uuid, ip, null, 0, actor);
+            return new Event(Kind.FREED, name, uuid, ip, null, 0, actor, "");
         }
     }
 
@@ -315,6 +328,12 @@ public final class PlayerLock {
 
     // Hub: an admin locks an account by hand, online or not - also while the gate is off. Only an admin frees it.
     public LockResult lockByHand(String uuid, String actor) {
+        return lockByHand(uuid, actor, "");
+    }
+
+    // The same with a reason, which may be empty: it goes into the ban-log entry and the account's history, not into the
+    // lock list or a console line.
+    public LockResult lockByHand(String uuid, String actor, String reason) {
         if (!hub) {
             return new LockResult(false, "Accounts are locked on the hub - use /flag there, or Discord's /flag.");
         }
@@ -371,7 +390,8 @@ public final class PlayerLock {
         PluginLog.info("Locked @ (@) - by @. Free with 'free', /free or Discord /free.", plainName, uuid, who);
 
         if (log != null) {
-            log.accept(Event.lockedByHand(name, uuid, ip, who));
+            String why = reason == null ? "" : reason.strip();
+            log.accept(Event.lockedByHand(name, uuid, ip, who, why));
         }
 
         if (online != null) {

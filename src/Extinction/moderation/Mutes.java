@@ -4,6 +4,7 @@ package Extinction.moderation;
 import Extinction.discord.BanLog;
 import Extinction.shared.Dialogs;
 import Extinction.shared.PluginLog;
+import Extinction.players.ModerationHistory;
 import Extinction.players.Players;
 import Extinction.players.StoredPlayers;
 import Extinction.vpn.PlayerLock;
@@ -39,6 +40,7 @@ public final class Mutes {
     private final boolean hub;
     private final StoredPlayers storedPlayers;
     private final BanLog banLog;
+    private final ModerationHistory history;
     private final MuteFiles files;
     private final Map<String, String> muted = new LinkedHashMap<>();
     private final Map<String, MuteFiles.Request> pending = new LinkedHashMap<>();
@@ -47,14 +49,15 @@ public final class Mutes {
     private boolean installed;
     private long lastSync;
 
-    public Mutes(boolean hub, StoredPlayers storedPlayers, BanLog banLog) {
-        this(hub, storedPlayers, banLog, Path.of(hub ? "config" : "../../config"));
+    public Mutes(boolean hub, StoredPlayers storedPlayers, BanLog banLog, ModerationHistory history) {
+        this(hub, storedPlayers, banLog, history, Path.of(hub ? "config" : "../../config"));
     }
 
-    Mutes(boolean hub, StoredPlayers storedPlayers, BanLog banLog, Path config) {
+    Mutes(boolean hub, StoredPlayers storedPlayers, BanLog banLog, ModerationHistory history, Path config) {
         this.hub = hub;
         this.storedPlayers = storedPlayers;
         this.banLog = banLog;
+        this.history = history;
         files = new MuteFiles(config);
         pickerId = Menus.registerMenu(this::picked);
     }
@@ -112,20 +115,27 @@ public final class Mutes {
     }
 
     public String mute(String uuid, String actor) {
-        return !Players.isUuid(uuid) ? "A valid player UUID is required." : change(uuid, nameOf(uuid), actor, true);
+        return mute(uuid, actor, "");
+    }
+
+    // With a reason, which may be empty: it goes into the ban-log entry and the account's history, not into the mute file
+    // or a console line.
+    public String mute(String uuid, String actor, String reason) {
+        return !Players.isUuid(uuid) ? "A valid player UUID is required."
+                : change(uuid, nameOf(uuid), actor, true, reason == null ? "" : reason.strip());
     }
 
     public String unmute(String uuid, String actor) {
-        return !Players.isUuid(uuid) ? "A valid player UUID is required." : change(uuid, nameOf(uuid), actor, false);
+        return !Players.isUuid(uuid) ? "A valid player UUID is required." : change(uuid, nameOf(uuid), actor, false, "");
     }
 
-    private String change(String uuid, String name, String actor, boolean value) {
+    private String change(String uuid, String name, String actor, boolean value, String reason) {
         if (uuid == null || uuid.isBlank()) return "A player UUID is required.";
         actor = actor == null || actor.isBlank() ? "An admin" : actor;
         if (isMuted(uuid) == value) return plain(name) + " is " + (value ? "already muted." : "not muted.");
         String source = hub ? "hub" : "port-" + mindustry.net.Administration.Config.port.num();
         if (hub) {
-            if (!apply(uuid, name, actor, source, value)) return "Could not save mute state. Please try again.";
+            if (!apply(uuid, name, actor, source, value, reason)) return "Could not save mute state. Please try again.";
         } else {
             MuteFiles.Request request = files.request(uuid, name, actor, source, value);
             if (request == null) return "Could not send mute request to the hub. Please try again.";
@@ -136,7 +146,7 @@ public final class Mutes {
         return plain(name) + " (" + uuid + ") was " + (value ? "muted." : "unmuted.");
     }
 
-    private boolean apply(String uuid, String name, String actor, String server, boolean value) {
+    private boolean apply(String uuid, String name, String actor, String server, boolean value, String reason) {
         if (isMuted(uuid) == value) return true;
         Map<String, String> next = new LinkedHashMap<>(muted);
         if (value) next.put(uuid, name); else next.remove(uuid);
@@ -145,7 +155,8 @@ public final class Mutes {
         announce(uuid, value);
         String action = value ? "muted" : "unmuted";
         PluginLog.info("@ @ @ (@) on @.", actor, action, plain(name), uuid, server);
-        if (banLog != null) banLog.logModeration(action, name, uuid, actor, server, "");
+        if (banLog != null) banLog.logModeration(action, name, uuid, actor, server, reason);
+        if (history != null) history.record(action, uuid, name, actor, reason);
         return true;
     }
 
@@ -168,7 +179,7 @@ public final class Mutes {
                 if (saved != null) { muted.clear(); muted.putAll(saved); }
             }
             for (MuteFiles.Request request : files.requests()) {
-                if (apply(request.uuid(), request.name(), request.actor(), request.server(), request.muted())) {
+                if (apply(request.uuid(), request.name(), request.actor(), request.server(), request.muted(), "")) {
                     files.acknowledge(request);
                 }
             }
@@ -198,7 +209,7 @@ public final class Mutes {
             if (targets.isEmpty()) { admin.sendMessage("[lightgray]No " + (value ? "unmuted" : "muted") + " player matches.[]"); return; }
             if (!query.isBlank() && targets.size() == 1) {
                 Target target = targets.get(0);
-                admin.sendMessage(change(target.uuid(), target.name(), admin.plainName(), value));
+                admin.sendMessage(change(target.uuid(), target.name(), admin.plainName(), value, ""));
             } else showPicker(admin, targets, value);
         });
     }
@@ -212,7 +223,7 @@ public final class Mutes {
                 targets.forEach(target -> PluginLog.info("@ (@)", plain(target.name()), target.uuid()));
             } else {
                 Target target = targets.get(0);
-                PluginLog.info(change(target.uuid(), target.name(), "Console", value));
+                PluginLog.info(change(target.uuid(), target.name(), "Console", value, ""));
             }
         });
     }
@@ -269,7 +280,7 @@ public final class Mutes {
         Picker picker = pickers.remove(admin.uuid());
         if (!admin.admin || picker == null || option < 0 || option >= picker.targets().size()) return;
         Target target = picker.targets().get(option);
-        admin.sendMessage(change(target.uuid(), target.name(), admin.plainName(), picker.muted()));
+        admin.sendMessage(change(target.uuid(), target.name(), admin.plainName(), picker.muted(), ""));
     }
 
     public static String stripPrefix(String name) {

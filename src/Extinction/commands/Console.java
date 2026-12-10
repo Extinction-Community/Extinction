@@ -347,7 +347,7 @@ public final class Console {
         // Never takes the bot token: typed here it would sit in the server log for good. discord is null on a worker.
         commands.command("discordcommands").console()
                 .args("action:string?", "value:text?")
-                .description("Discord /ban, /unban, /free, /flag, /mute, /unmute and /approve: setup, role <name>, reload, off.")
+                .description("Discord /ban, /unban, /free, /flag, /mute, /unmute, /help, /search, /info and /approve: setup, role <name>, reload, off.")
                 .run(ctx -> {
                     String action = ctx.str("action", "").trim();
                     String value = ctx.str("value", "").trim();
@@ -359,7 +359,7 @@ public final class Console {
 
                     switch (action.toLowerCase()) {
                         case "" -> {
-                            PluginLog.info("Discord /ban, /unban, /free, /flag, /mute, /unmute and /approve:");
+                            PluginLog.info("Discord /ban, /unban, /free, /flag, /mute, /unmute, /help, /search, /info and /approve:");
 
                             for (String line : discord.statusLines()) {
                                 PluginLog.info("  @", line);
@@ -382,7 +382,7 @@ public final class Console {
                         }
                         case "off" -> {
                             discord.disable();
-                            PluginLog.info("Discord /ban, /unban, /free, /flag, /mute, /unmute and /approve are off. The commands stay visible in Discord until Discord drops them; this server simply refuses them.");
+                            PluginLog.info("Discord /ban, /unban, /free, /flag, /mute, /unmute, /help, /search, /info and /approve are off. The commands stay visible in Discord until Discord drops them; this server simply refuses them.");
                         }
                         case "reload" -> {
                             if (discord.reload()) {
