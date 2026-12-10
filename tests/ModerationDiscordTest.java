@@ -5,6 +5,7 @@ import Extinction.Config;
 import Extinction.bans.Bans;
 import Extinction.bans.RemoteBan;
 import Extinction.matches.MatchAdmins;
+import Extinction.vpn.PlayerLock;
 
 import arc.Core;
 import arc.Settings;
@@ -76,7 +77,7 @@ public final class ModerationDiscordTest {
             require(command.getString("default_member_permissions").equals("4")
                     && command.get("options").asArray().first().getString("name").equals("target"),
                     name + " keeps its staff gate and its target option");
-            if (!Set.of("mute", "unmute").contains(name)) continue;
+            if (!Set.of("flag", "mute", "unmute").contains(name)) continue;
             require(command.getString("default_member_permissions").equals("4"), name + " has staff visibility gate");
             require(!command.getBool("dm_permission", true), name + " is guild-only");
             Jval options = command.get("options");
@@ -86,7 +87,7 @@ public final class ModerationDiscordTest {
                     && target.getBool("required", false), name + " requires a string target");
             require(target.getString("description").contains("UUID"), name + " asks for UUID rather than a name");
         }
-        require(names.equals(Set.of("ban", "unban", "free", "mute", "unmute", "approve")), "old and new Discord commands coexist");
+        require(names.equals(Set.of("ban", "unban", "free", "flag", "mute", "unmute", "approve")), "old and new Discord commands coexist");
     }
 
     static void checkDispatch() throws Exception {
@@ -100,10 +101,16 @@ public final class ModerationDiscordTest {
             }
         };
         List<String> calls = new ArrayList<>();
+        List<String> flags = new ArrayList<>();
         DiscordCommands discord = new DiscordCommands(
                 (target, actor, reason) -> { throw new AssertionError("mute dispatched as ban"); },
                 (target, actor) -> { throw new AssertionError("mute dispatched as unban"); },
                 (target, actor) -> { throw new AssertionError("mute dispatched as free"); },
+                (target, actor) -> {
+                    require(onMain[0], "flag callback runs on game thread");
+                    flags.add("flag:" + target + ":" + actor);
+                    return "Target (player-uuid) was locked.";
+                },
                 (target, actor) -> {
                     require(onMain[0], "mute callback runs on game thread");
                     calls.add("mute:" + target + ":" + actor);
@@ -145,6 +152,13 @@ public final class ModerationDiscordTest {
         require(calls.size() == 3, "unset role requires Administrator rather than opening access");
         run(discord, interaction("unmute", "guild", "", true));
         require(calls.size() == 4, "Administrator works when no role configured");
+
+        // /flag: a permitted one reaches its own action, on the main thread, with the UUID and the moderator.
+        int postsBeforeFlag = posts[0];
+        run(discord, interaction("flag", "guild", "", true));
+        require(flags.equals(List.of("flag:player-uuid:Mod **Name** (Discord)")), "flag keeps the UUID and names the moderator");
+        require(posts[0] == postsBeforeFlag + 1, "a permitted flag posts to the main thread once");
+        require(lastAnswer(http).equals("Target (player-uuid) was locked."), "the flag action's line is the answer");
 
         // /approve: the role alone is not enough, Discord's Administrator permission is.
         Config.discordCommandRole = "staff";
@@ -243,6 +257,23 @@ public final class ModerationDiscordTest {
         String unmute = Jval.read(pending.poll()).getString("content");
         require(mute.startsWith("Console muted Target") && !mute.contains("reason:"), "console mute omits absent reason");
         require(unmute.startsWith("Mod unmuted Target") && !unmute.contains("reason:"), "unmute omits null reason");
+
+        // A lock set by hand, word for word, and the free entry it is modelled on.
+        String lockedUuid = "AAAAAAAAAAAAAAAAAAAAAA==";
+        String lockedLines = "\n**Server:** hub\n**uuid:** `" + lockedUuid + "`\n**ip:** `203.0.113.77`";
+        require(pending.isEmpty(), "the queue is empty before the lock entries");
+        log.logLock(PlayerLock.Event.lockedByHand("[red]**Target**", lockedUuid, "203.0.113.77", "Mod **Name** (Discord)"));
+        log.logLock(PlayerLock.Event.lockedByHand("Target", lockedUuid, "203.0.113.77", Bans.Origin.CONSOLE));
+        log.logLock(PlayerLock.Event.freed("Target", lockedUuid, "203.0.113.77", "Mod **Name** (Discord)"));
+        require(pending.size() == 3, "two locks by hand and a free queue one entry each");
+        require(Jval.read(pending.poll()).getString("content").equals(
+                "Mod \\*\\*Name\\*\\* (Discord) locked [red]\\*\\*Target\\*\\*" + lockedLines),
+                "a lock by hand names the Discord moderator, markup escaped, the target's colours kept");
+        require(Jval.read(pending.poll()).getString("content").equals("Console locked Target" + lockedLines),
+                "the console's lock by hand reads Console locked");
+        require(Jval.read(pending.poll()).getString("content").equals(
+                "Mod \\*\\*Name\\*\\* (Discord) freed Target" + lockedLines),
+                "the free entry keeps its wording");
 
         // The six entries about admins on match servers, word for word.
         String uuid = "AAAAAAAAAAAAAAAAAAAAAA==";

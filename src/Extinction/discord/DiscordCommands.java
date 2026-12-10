@@ -30,6 +30,7 @@ public final class DiscordCommands {
     private static final String COMMAND_BAN = "ban";
     private static final String COMMAND_UNBAN = "unban";
     private static final String COMMAND_FREE = "free";
+    private static final String COMMAND_FLAG = "flag";
     private static final String COMMAND_MUTE = "mute";
     private static final String COMMAND_UNMUTE = "unmute";
     private static final String COMMAND_APPROVE = "approve";
@@ -177,6 +178,7 @@ public final class DiscordCommands {
     private final BanAction ban;
     private final BinaryOperator<String> unban;
     private final BinaryOperator<String> free;
+    private final BinaryOperator<String> flag;
     private final BinaryOperator<String> mute;
     private final BinaryOperator<String> unmute;
 
@@ -203,12 +205,14 @@ public final class DiscordCommands {
             BanAction ban,
             BinaryOperator<String> unban,
             BinaryOperator<String> free,
+            BinaryOperator<String> flag,
             BinaryOperator<String> mute,
             BinaryOperator<String> unmute
     ) {
         this.ban = ban;
         this.unban = unban;
         this.free = free;
+        this.flag = flag;
         this.mute = mute;
         this.unmute = unmute;
     }
@@ -273,7 +277,7 @@ public final class DiscordCommands {
         lastRegistration = error;
 
         if (error.isBlank()) {
-            lines.add("/ban, /unban, /free, /mute, /unmute and /approve registered. They are usable in Discord now.");
+            lines.add("/ban, /unban, /free, /flag, /mute, /unmute and /approve registered. They are usable in Discord now.");
         } else {
             lines.add("The commands could not be registered: " + error);
             return;
@@ -378,7 +382,7 @@ public final class DiscordCommands {
                 if (role.id().equals(wanted)
                         || role.name().equalsIgnoreCase(wanted)) {
                     lines.add("Only " + role.name()
-                            + " may use /ban, /unban, /free, /mute and /unmute from now on.");
+                            + " may use /ban, /unban, /free, /flag, /mute and /unmute from now on.");
                     return role.id();
                 }
             }
@@ -517,7 +521,7 @@ public final class DiscordCommands {
         lastRegistration = error;
 
         if (error.isBlank()) {
-            PluginLog.info("Discord commands /ban, /unban, /free, /mute, /unmute and /approve registered.");
+            PluginLog.info("Discord commands /ban, /unban, /free, /flag, /mute, /unmute and /approve registered.");
         } else {
             PluginLog.err("Discord commands could not be registered: @", error);
         }
@@ -566,6 +570,7 @@ public final class DiscordCommands {
             case COMMAND_BAN -> onMainThread(() -> ban.apply(target, actor, reason));
             case COMMAND_UNBAN -> onMainThread(() -> unban.apply(target, actor));
             case COMMAND_FREE -> onMainThread(() -> free.apply(target, actor));
+            case COMMAND_FLAG -> onMainThread(() -> flag.apply(target, actor));
             case COMMAND_MUTE -> onMainThread(() -> mute.apply(target, actor));
             case COMMAND_UNMUTE -> onMainThread(() -> unmute.apply(target, actor));
             case COMMAND_APPROVE -> onMainThread(() -> MatchAdmins.approve(target, actor));

@@ -2,6 +2,7 @@
 package Extinction.vpn;
 
 import Extinction.bans.BanScreen;
+import Extinction.players.Players;
 import Extinction.shared.PluginLog;
 import Extinction.shared.Dialogs;
 
@@ -15,6 +16,7 @@ import mindustry.gen.Groups;
 import mindustry.gen.Iconc;
 import mindustry.gen.Player;
 import mindustry.gen.Unit;
+import mindustry.net.Administration;
 import mindustry.net.Administration.ActionType;
 import mindustry.type.StatusEffect;
 
@@ -48,17 +50,23 @@ public final class PlayerLock {
     private static final int STATUS_REFRESH_TICKS = 60;
     private static final float STATUS_DURATION_TICKS = 5f * 60f;
 
-    // One lock event for the ban log: verdict and joins are set for a lock or a locked account's join, the actor for a free.
+    // One lock event for the ban log: verdict and joins are set for a lock or a locked account's join, the actor for a free
+    // and for a lock set by hand.
     public record Event(Kind kind, String name, String uuid, String ip, VpnVerdict verdict, int joins, String actor) {
 
         public enum Kind {
             LOCKED,
+            LOCKED_BY_HAND,
             JOINED,
             FREED
         }
 
         public static Event locked(String name, String uuid, String ip, VpnVerdict verdict, int joins) {
             return new Event(Kind.LOCKED, name, uuid, ip, verdict, joins, "");
+        }
+
+        public static Event lockedByHand(String name, String uuid, String ip, String actor) {
+            return new Event(Kind.LOCKED_BY_HAND, name, uuid, ip, null, 0, actor);
         }
 
         public static Event joined(String name, String uuid, String ip, VpnVerdict verdict, int joins) {
@@ -74,9 +82,16 @@ public final class PlayerLock {
     public record FreeResult(boolean freed, String line) {
     }
 
+    // What locking an account by hand came to, as a line for whoever asked.
+    public record LockResult(boolean locked, String line) {
+    }
+
     // True on the hub, which owns the list; false on a worker.
     private final boolean hub;
     private final Supplier<String> appealUrl;
+
+    // Hub: parks a player on Fallen who is online when an admin locks them by hand.
+    private final Consumer<Player> onLocked;
 
     // Hub: gives a freed player their team and hex, if they are online.
     private final Consumer<Player> onFreed;
@@ -95,9 +110,16 @@ public final class PlayerLock {
     // Resolved lazily: content is not something to touch in a field initialiser.
     private StatusEffect[] slowing;
 
-    public PlayerLock(boolean hub, Supplier<String> appealUrl, Consumer<Player> onFreed, Consumer<Event> log) {
+    public PlayerLock(
+            boolean hub,
+            Supplier<String> appealUrl,
+            Consumer<Player> onLocked,
+            Consumer<Player> onFreed,
+            Consumer<Event> log
+    ) {
         this.hub = hub;
         this.appealUrl = appealUrl;
+        this.onLocked = onLocked;
         this.onFreed = onFreed;
         this.log = log;
     }
@@ -169,9 +191,13 @@ public final class PlayerLock {
                 if (isLocked(player.uuid())) {
                     applySlow(player);
 
-                    // A worker may learn of the lock only after the join.
+                    // A worker may learn of the lock only after the join; a lock set by hand is announced then.
                     if (!player.name.startsWith(NAME_PREFIX)) {
-                        applyPrefix(player);
+                        if (!hub && isLockedByHand(player.uuid())) {
+                            announce(player);
+                        } else {
+                            applyPrefix(player);
+                        }
                     }
                 } else if (player.name.startsWith(NAME_PREFIX)) {
                     // Freed on the hub while on a match server: the worker
@@ -185,6 +211,12 @@ public final class PlayerLock {
 
     public boolean isLocked(String uuid) {
         return uuid != null && locked.containsKey(uuid);
+    }
+
+    // True for a lock an admin set by hand: the gate neither looks it up nor frees it.
+    public boolean isLockedByHand(String uuid) {
+        LockList.Entry entry = uuid == null ? null : locked.get(uuid);
+        return entry != null && entry.byHand();
     }
 
     public boolean isVerified(String uuid) {
@@ -236,7 +268,8 @@ public final class PlayerLock {
                 plain,
                 ip == null ? "" : ip,
                 System.currentTimeMillis(),
-                verdict == null ? "" : verdict.flags()
+                verdict == null ? "" : verdict.flags(),
+                ""
         ));
         save();
 
@@ -280,6 +313,79 @@ public final class PlayerLock {
         }
     }
 
+    // Hub: an admin locks an account by hand, online or not - also while the gate is off. Only an admin frees it.
+    public LockResult lockByHand(String uuid, String actor) {
+        if (!hub) {
+            return new LockResult(false, "Accounts are locked on the hub - use /flag there, or Discord's /flag.");
+        }
+
+        if (uuid == null || uuid.isBlank()) {
+            return new LockResult(false, "Give the account's UUID.");
+        }
+
+        if (!Players.isUuid(uuid)) {
+            return new LockResult(false, "A valid player UUID is required.");
+        }
+
+        LockList.Entry current = locked.get(uuid);
+
+        if (current != null) {
+            return new LockResult(false, Strings.stripColors(current.name()) + " (" + uuid + ") is already locked.");
+        }
+
+        if (Vars.netServer == null) {
+            return new LockResult(false, "The server is not ready yet; try again in a moment.");
+        }
+
+        // Name and address are Mindustry's own record, so an account that left is locked like one that is online.
+        Administration.PlayerInfo info = Vars.netServer.admins.getInfoOptional(uuid);
+
+        if (info == null || info.timesJoined <= 0) {
+            return new LockResult(false, uuid + " has never joined this server.");
+        }
+
+        // Never blank, and nothing the list file would trim away: a blank one reads back as the gate's lock.
+        String who = actor == null ? "" : actor.replaceAll("\\p{Cntrl}", " ").strip();
+
+        if (who.isEmpty()) {
+            who = "an admin";
+        }
+
+        Player online = find(uuid);
+        String name = info.lastName == null || info.lastName.isBlank() ? uuid : info.lastName;
+        String ip = online != null && online.con != null ? online.con.address : info.lastIP;
+
+        locked.put(uuid, new LockList.Entry(
+                uuid,
+                name,
+                ip,
+                System.currentTimeMillis(),
+                "flagged by " + who,
+                who
+        ));
+        verified.remove(uuid);
+        save();
+
+        String plainName = Strings.stripColors(name);
+
+        PluginLog.info("Locked @ (@) - by @. Free with 'free', /free or Discord /free.", plainName, uuid, who);
+
+        if (log != null) {
+            log.accept(Event.lockedByHand(name, uuid, ip, who));
+        }
+
+        if (online != null) {
+            // Parked first, as the gate does: the notice goes to a player who is already on Fallen.
+            if (onLocked != null) {
+                onLocked.accept(online);
+            }
+
+            announce(online);
+        }
+
+        return new LockResult(true, plainName + " (" + uuid + ") was locked.");
+    }
+
     // Hub: an admin looked and decided - the account is freed and verified, online or not.
     public FreeResult free(String uuid, String actor) {
         return free(uuid, actor, true);
@@ -293,6 +399,16 @@ public final class PlayerLock {
 
         if (uuid == null || uuid.isBlank()) {
             return new FreeResult(false, "Give the account's UUID.");
+        }
+
+        LockList.Entry current = locked.get(uuid);
+
+        // The automatic free never lifts a lock an admin set by hand.
+        if (!verify && current != null && current.byHand()) {
+            return new FreeResult(
+                    false,
+                    Strings.stripColors(current.name()) + " (" + uuid + ") was locked by an admin - only an admin frees it."
+            );
         }
 
         LockList.Entry entry = locked.remove(uuid);
@@ -376,23 +492,41 @@ public final class PlayerLock {
             return;
         }
 
-        player.sendMessage(chatNotice());
+        player.sendMessage(chatNotice(isLockedByHand(player.uuid())));
     }
 
     private void announce(Player player) {
+        boolean byHand = isLockedByHand(player.uuid());
+
         applyPrefix(player);
-        player.sendMessage(chatNotice());
-        Dialogs.infoMessage(player.con, dialogNotice());
+        player.sendMessage(chatNotice(byHand));
+        Dialogs.infoMessage(player.con, dialogNotice(byHand));
         applySlow(player);
     }
 
-    private String chatNotice() {
+    // A lock set by hand has its own text; it does not say that an admin locked it.
+    private String chatNotice(boolean byHand) {
+        if (byHand) {
+            return "[scarlet]Your account is locked.[] [lightgray]There was a problem with the VPN check, "
+                    + "so an admin has to free it once. "
+                    + "You can watch and use /s, but not build or chat until then.[] "
+                    + howToGetFreed();
+        }
+
         return "[scarlet]Your account is locked.[] [lightgray]It is new and joined through a VPN or proxy. "
                 + "You can watch and use /s, but not build or chat until an admin frees it.[] "
                 + howToGetFreed();
     }
 
-    private String dialogNotice() {
+    private String dialogNotice(boolean byHand) {
+        if (byHand) {
+            return "[scarlet]Your account is locked.[]\n\n"
+                    + "[lightgray]There was a problem with the VPN check, so an admin has to free your account once.\n\n"
+                    + "Until then you can look around, read the chat and use [white]/s[lightgray] "
+                    + "to watch matches, but not build, chat or use other commands.[]\n\n"
+                    + howToGetFreed();
+        }
+
         return "[scarlet]Your account is locked.[]\n\n"
                 + "[lightgray]It is new and joined through a VPN or proxy - which is how banned players "
                 + "come back, so a new account on one is checked by a person first.\n\n"

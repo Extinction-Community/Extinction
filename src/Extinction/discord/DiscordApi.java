@@ -292,9 +292,17 @@ final class DiscordApi {
                 ))
                 .add(definition(
                         "free",
-                        "Free a locked account (new account that joined through a VPN).",
+                        "Free a locked account (locked by the VPN check, or by an admin's /flag).",
                         "target",
                         "The account's UUID, from the lock line in the ban log.",
+                        false,
+                        BAN_MEMBERS
+                ))
+                .add(definition(
+                        "flag",
+                        "Lock a player account by hand until an admin frees it.",
+                        "target",
+                        "The player's UUID, from playerinfo or the ban log.",
                         false,
                         BAN_MEMBERS
                 ))

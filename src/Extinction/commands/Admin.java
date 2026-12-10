@@ -2,6 +2,7 @@
 package Extinction.commands;
 
 import Extinction.bans.BanMenu;
+import Extinction.vpn.FlagMenu;
 import Extinction.vpn.FreeMenu;
 import Extinction.server.Js;
 import Extinction.moderation.Mutes;
@@ -15,7 +16,7 @@ public final class Admin {
     private Admin() {
     }
 
-    public static void register(CommandHandler handler, BanMenu bans, FreeMenu free, Mutes mutes, Warnings warnings) {
+    public static void register(CommandHandler handler, BanMenu bans, FreeMenu free, FlagMenu flag, Mutes mutes, Warnings warnings) {
         // The class filter of /js has to be on before any script can run. It belongs in the plugin's start-up
         // list; it stands here because that file is closed for now.
         Js.install();
@@ -50,6 +51,12 @@ public final class Admin {
                 .args("player:text?")
                 .description("Admin only: free a locked account. No name opens a picker of the locked ones.")
                 .run(ctx -> free.handleFree(ctx.raw(), ctx.sender()));
+
+        // Gated in the handler, like /free; the picker and confirmation live in FlagMenu.
+        commands.command("flag").client()
+                .args("player:text?")
+                .description("Admin only: lock a player's account until an admin frees it. No name opens a picker.")
+                .run(ctx -> flag.handleFlag(ctx.raw(), ctx.sender()));
 
         commands.command("mute").client()
                 .args("player:text?")

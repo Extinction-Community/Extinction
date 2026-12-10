@@ -299,7 +299,8 @@ public final class BanLog {
                 + "\n**ip:** " + codes(report.ips());
     }
 
-    // "VPN check: <name> joined first time" for a lock, "... joined 3 times" for a locked account back; a free like a ban.
+    // "VPN check: <name> joined first time" for a lock, "... joined 3 times" for a locked account back; a free like a ban,
+    // and so a lock set by hand: "<Admin> locked <name>".
     private static String lockMessage(PlayerLock.Event event) {
         if (event.kind() == PlayerLock.Event.Kind.FREED && PlayerLock.AUTO_FREE_ACTOR.equals(event.actor())) {
             return "VPN check: " + coloredName(event.name()) + " joined without a VPN and was freed"
@@ -309,6 +310,13 @@ public final class BanLog {
 
         if (event.kind() == PlayerLock.Event.Kind.FREED) {
             return actor(event.actor()) + " freed " + coloredName(event.name())
+                    + "\n**Server:** hub"
+                    + "\n**uuid:** " + code(event.uuid())
+                    + "\n**ip:** " + code(event.ip());
+        }
+
+        if (event.kind() == PlayerLock.Event.Kind.LOCKED_BY_HAND) {
+            return actor(event.actor()) + " locked " + coloredName(event.name())
                     + "\n**Server:** hub"
                     + "\n**uuid:** " + code(event.uuid())
                     + "\n**ip:** " + code(event.ip());

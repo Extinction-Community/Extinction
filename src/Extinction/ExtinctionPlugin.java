@@ -45,6 +45,7 @@ import Extinction.round.Rules;
 import Extinction.round.Teams;
 import Extinction.server.Metrics;
 import Extinction.server.Restart;
+import Extinction.vpn.FlagMenu;
 import Extinction.vpn.FreeMenu;
 import Extinction.vpn.LockGate;
 import Extinction.vpn.PlayerLock;
@@ -196,6 +197,9 @@ public class ExtinctionPlugin extends Plugin {
             new PlayerLock(
                     !matchServer,
                     () -> Config.banAppealUrl,
+                    // A player who is online when an admin locks them by
+                    // hand is parked on Fallen, as the gate parks a lock.
+                    teams::assignLocked,
                     // A freed player who is online gets their team and hex
                     // the way a fresh join would.
                     teams::releaseLocked,
@@ -216,6 +220,9 @@ public class ExtinctionPlugin extends Plugin {
 
     // /free: the in-game way to free a locked account, with /ban's picker UX.
     private final FreeMenu freeMenu = new FreeMenu(playerLock);
+
+    // /flag: the in-game way to lock an account by hand, with /free's picker and confirmation.
+    private final FlagMenu flagMenu = new FlagMenu(playerLock, storedPlayers, !matchServer);
 
     /**
      * What a banned player reads: the ban plus the Discord invite to appeal it.
@@ -257,6 +264,7 @@ public class ExtinctionPlugin extends Plugin {
                     remoteBan::ban,
                     remoteBan::unban,
                     (target, actor) -> playerLock.free(target.trim(), actor).line(),
+                    (target, actor) -> playerLock.lockByHand(target.trim(), actor).line(),
                     mutes::mute,
                     mutes::unmute
             );
@@ -452,6 +460,7 @@ public class ExtinctionPlugin extends Plugin {
             guarded("info leave", () -> playerStats.handlePlayerLeave(event.player));
             guarded("ban leave", () -> banMenu.handlePlayerLeave(event.player));
             guarded("free leave", () -> freeMenu.handlePlayerLeave(event.player));
+            guarded("flag leave", () -> flagMenu.handlePlayerLeave(event.player));
             guarded("duelWorker leave", () -> referee.handlePlayerLeave(event.player));
         });
 
@@ -507,7 +516,7 @@ public class ExtinctionPlugin extends Plugin {
         Events.on(PlayerLeave.class, e -> chatLogCapture.handleLeave(e.player));
 
         Log.info(
-                "[EvictMapGenerator] Loaded. Code revision 1.16.0. Use 'help' for the commands and 'oregen' for the generator settings."
+                "[EvictMapGenerator] Loaded. Code revision 1.16.1. Use 'help' for the commands and 'oregen' for the generator settings."
         );
     }
 
@@ -588,7 +597,7 @@ public class ExtinctionPlugin extends Plugin {
 
     @Override
     public void registerClientCommands(CommandHandler handler) {
-        Admin.register(handler, banMenu, freeMenu, mutes, warnings);
+        Admin.register(handler, banMenu, freeMenu, flagMenu, mutes, warnings);
 
         // No locked account in any /play picker (an invite is a
         // menu, which the lock's command gate cannot refuse).
