@@ -12,7 +12,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 // Answering is two steps: Discord drops an interaction not acknowledged within 3 s, so the ack goes first, the answer
-// edits it. Replies are ephemeral - only the admin sees them. Blocking: the caller runs it off the main thread.
+// edits it. The answer is for the whole channel, or for the caller alone when it is a refusal. Blocking: the caller
+// runs it off the main thread.
 final class DiscordApi {
 
     private static final String API = "https://discord.com/api/v10";
@@ -167,13 +168,18 @@ final class DiscordApi {
         }
     }
 
-    // Tells Discord the command arrived, before anything is done; ephemeral from the start, the flag cannot change later.
-    void acknowledge(String interactionId, String interactionToken) {
+    // Tells Discord the command arrived, before anything is done. The acknowledgement fixes whether only the caller
+    // sees the answer; it cannot change later.
+    void acknowledge(String interactionId, String interactionToken, boolean onlyCaller) {
+        DiscordJson.Obj data = new DiscordJson.Obj();
+
+        if (onlyCaller) {
+            data.num("flags", EPHEMERAL);
+        }
+
         String body = new DiscordJson.Obj()
                 .num("type", DEFERRED_REPLY)
-                .raw("data", new DiscordJson.Obj()
-                        .num("flags", EPHEMERAL)
-                        .toString())
+                .raw("data", data.toString())
                 .toString();
 
         try {
@@ -190,7 +196,7 @@ final class DiscordApi {
         }
     }
 
-    // Fills in the acknowledged reply with the answer.
+    // Fills in the acknowledged reply with the answer, cut at Discord's limit should one ever be longer.
     void reply(String interactionToken, String content) {
         String application = resolveApplicationId();
 
@@ -199,7 +205,7 @@ final class DiscordApi {
         }
 
         String body = new DiscordJson.Obj()
-                .str("content", content)
+                .str("content", DiscordFormat.truncate(content, DiscordFormat.MAX_MESSAGE))
                 .raw("allowed_mentions", "{\"parse\":[]}")
                 .toString();
 
@@ -271,82 +277,85 @@ final class DiscordApi {
         );
     }
 
-    // The moderation commands as Discord should show them; /ban cannot be sent without a reason.
+    // The moderation commands as Discord should show them; /ban cannot be sent without a reason, /flag and /mute can.
     private static String definitions() {
         return new DiscordJson.Arr()
                 .add(definition(
                         "ban",
                         "Ban a player UUID or an IP address from the server.",
-                        "target",
-                        ARGUMENT_DESCRIPTION,
-                        true,
-                        BAN_MEMBERS
+                        BAN_MEMBERS,
+                        option("target", ARGUMENT_DESCRIPTION, true),
+                        reason("Why - it goes into the ban log.", true)
                 ))
                 .add(definition(
                         "unban",
                         "Lift a ban on a player UUID or an IP address.",
-                        "target",
-                        ARGUMENT_DESCRIPTION,
-                        false,
-                        BAN_MEMBERS
+                        BAN_MEMBERS,
+                        option("target", ARGUMENT_DESCRIPTION, true)
                 ))
                 .add(definition(
                         "free",
-                        "Free a locked account (new account that joined through a VPN).",
-                        "target",
-                        "The account's UUID, from the lock line in the ban log.",
-                        false,
-                        BAN_MEMBERS
+                        "Free a locked account (locked by the VPN check, or by an admin's /flag).",
+                        BAN_MEMBERS,
+                        option("target", "The account's UUID, from the lock line in the ban log.", true)
+                ))
+                .add(definition(
+                        "flag",
+                        "Lock a player account by hand until an admin frees it.",
+                        BAN_MEMBERS,
+                        option("target", "The player's UUID, from playerinfo or the ban log.", true),
+                        reason("Why - it goes into the ban log. May stay empty.", false)
                 ))
                 .add(definition(
                         "mute",
                         "Mute a player account on the hub and match servers.",
-                        "target",
-                        "The player's UUID, from playerinfo or the ban log.",
-                        false,
-                        BAN_MEMBERS
+                        BAN_MEMBERS,
+                        option("target", "The player's UUID, from playerinfo or the ban log.", true),
+                        reason("Why - it goes into the ban log. May stay empty.", false)
                 ))
                 .add(definition(
                         "unmute",
                         "Let a muted player account chat again.",
-                        "target",
-                        "The player's UUID, from playerinfo or the ban log.",
-                        false,
-                        BAN_MEMBERS
+                        BAN_MEMBERS,
+                        option("target", "The player's UUID, from playerinfo or the ban log.", true)
                 ))
                 .add(definition(
                         "approve",
                         "Give a hub admin their admin rights on the match server they are on.",
-                        "code",
-                        "The code from the match's chat or kick screen.",
-                        false,
-                        ADMINISTRATOR
+                        ADMINISTRATOR,
+                        option("code", "The code from the match's chat or kick screen.", true)
+                ))
+                .add(definition(
+                        "help",
+                        "List the staff commands.",
+                        BAN_MEMBERS
+                ))
+                .add(definition(
+                        "search",
+                        "Find stored players by name.",
+                        BAN_MEMBERS,
+                        option("name", "The player's name, or a part of it.", true)
+                ))
+                .add(definition(
+                        "info",
+                        "Show a player account: names, state and moderation history.",
+                        BAN_MEMBERS,
+                        option("target", "The player's UUID, from /search or the ban log.", true)
                 ))
                 .toString();
     }
 
+    // One slash command: guild-only, hidden from members without the permission, its options in the order given.
     private static DiscordJson.Obj definition(
             String name,
             String description,
-            String optionName,
-            String argumentDescription,
-            boolean withReason,
-            long memberPermission
+            long memberPermission,
+            DiscordJson.Obj... options
     ) {
-        DiscordJson.Arr options = new DiscordJson.Arr()
-                .add(new DiscordJson.Obj()
-                        .str("name", optionName)
-                        .str("description", argumentDescription)
-                        .num("type", STRING_OPTION)
-                        .raw("required", "true"));
+        DiscordJson.Arr list = new DiscordJson.Arr();
 
-        if (withReason) {
-            options.add(new DiscordJson.Obj()
-                    .str("name", "reason")
-                    .str("description", "Why - it goes into the ban log.")
-                    .num("type", STRING_OPTION)
-                    .num("max_length", MAX_REASON_LENGTH)
-                    .raw("required", "true"));
+        for (DiscordJson.Obj option : options) {
+            list.add(option);
         }
 
         return new DiscordJson.Obj()
@@ -355,7 +364,26 @@ final class DiscordApi {
                 .num("type", CHAT_INPUT)
                 .raw("dm_permission", "false")
                 .str("default_member_permissions", Long.toString(memberPermission))
-                .raw("options", options.toString());
+                .raw("options", list.toString());
+    }
+
+    // One string option. Discord wants the required ones before the optional ones.
+    private static DiscordJson.Obj option(String name, String description, boolean required) {
+        return new DiscordJson.Obj()
+                .str("name", name)
+                .str("description", description)
+                .num("type", STRING_OPTION)
+                .raw("required", Boolean.toString(required));
+    }
+
+    // The reason option: a string option of its own, cut at one line in the ban log.
+    private static DiscordJson.Obj reason(String description, boolean required) {
+        return new DiscordJson.Obj()
+                .str("name", "reason")
+                .str("description", description)
+                .num("type", STRING_OPTION)
+                .num("max_length", MAX_REASON_LENGTH)
+                .raw("required", Boolean.toString(required));
     }
 
     private static String explain(int status, String body) {

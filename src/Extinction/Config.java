@@ -49,6 +49,10 @@ public final class Config {
     // Discord webhook the ban log posts to (blank = off). Staff-only channel: entries carry IPs.
     public static String discordBanLogWebhookUrl = "";
 
+    // The channel that webhook posts to, as Discord named it (blank = not known). Discord's commands answer only
+    // there. Learned by BanLog from its own posts, never typed.
+    public static String discordBanLogChannel = "";
+
     // Discord server the /ban, /unban and /free commands answer in (blank = off), and the role allowed to use them
     // (blank = Discord's Administrator permission only). The bot token lives in the secrets file, never here.
     public static String discordCommandGuild = "";
@@ -196,6 +200,7 @@ public final class Config {
         discordWebhookUrl = PropertiesFile.getString(file, "discord.webhook.url", discordWebhookUrl).trim();
         discordMessageId = PropertiesFile.getString(file, "discord.message.id", discordMessageId).trim();
         discordBanLogWebhookUrl = PropertiesFile.getString(file, "discord.banlog.webhook.url", discordBanLogWebhookUrl).trim();
+        discordBanLogChannel = PropertiesFile.getString(file, "discord.banlog.channel", discordBanLogChannel).trim();
         discordCommandGuild = PropertiesFile.getString(file, "discord.commands.guild", discordCommandGuild).trim();
         discordCommandRole = PropertiesFile.getString(file, "discord.commands.role", discordCommandRole).trim();
 
@@ -245,6 +250,7 @@ public final class Config {
         file.setProperty("discord.webhook.url", discordWebhookUrl);
         file.setProperty("discord.message.id", discordMessageId);
         file.setProperty("discord.banlog.webhook.url", discordBanLogWebhookUrl);
+        file.setProperty("discord.banlog.channel", discordBanLogChannel);
         file.setProperty("discord.commands.guild", discordCommandGuild);
         file.setProperty("discord.commands.role", discordCommandRole);
 

@@ -67,6 +67,14 @@ public final class BanLog {
         if (webhook.isConfigured()) {
             PluginLog.info("Discord ban log is on.");
         }
+
+        if (webhook.isConfigured() && Config.discordBanLogChannel.isBlank()) {
+            PluginLog.info("Ban log channel is not known yet: it is learned from the first entry posted ('banlog test' posts one). Until then Discord's commands answer privately in any channel.");
+        } else if (!webhook.isConfigured() && !Config.discordBanLogChannel.isBlank()) {
+            // No ban log, no channel: a stored one is left over from a webhook that is gone.
+            Config.discordBanLogChannel = "";
+            Config.save();
+        }
     }
 
     // Called every frame from the hub's update trigger; paced internally.
@@ -74,6 +82,8 @@ public final class BanLog {
         if (!started) {
             return;
         }
+
+        adoptChannel();
 
         long now = System.currentTimeMillis();
 
@@ -107,6 +117,20 @@ public final class BanLog {
 
         lastSendMillis = now;
         webhook.post(pending.poll());
+    }
+
+    // Main thread: stores the channel Discord answered the last entry from. Discord's commands answer only there.
+    // Without a webhook nothing is stored: there is no ban log whose channel it could be.
+    private void adoptChannel() {
+        String seen = webhook.channelId();
+
+        if (!webhook.isConfigured() || seen.isEmpty() || seen.equals(Config.discordBanLogChannel)) {
+            return;
+        }
+
+        Config.discordBanLogChannel = seen;
+        Config.save();
+        PluginLog.info("Ban log channel is @. Discord's commands answer only there from now on.", seen);
     }
 
     // Queues one action. Cheap and safe to call when no webhook is set.
@@ -209,6 +233,11 @@ public final class BanLog {
             return false;
         }
 
+        // Another webhook may post to another channel: it is learned again from its first entry.
+        if (!trimmed.equals(Config.discordBanLogWebhookUrl)) {
+            Config.discordBanLogChannel = "";
+        }
+
         Config.discordBanLogWebhookUrl = trimmed;
         Config.save();
         webhook.configure(trimmed, "");
@@ -219,6 +248,7 @@ public final class BanLog {
     public void disable() {
         pending.clear();
         Config.discordBanLogWebhookUrl = "";
+        Config.discordBanLogChannel = "";
         Config.save();
         webhook.configure("", "");
     }
@@ -246,6 +276,9 @@ public final class BanLog {
         if (!webhook.lastError().isEmpty()) {
             status.append(", last error: ").append(webhook.lastError());
         }
+
+        status.append(", channel=")
+                .append(Config.discordBanLogChannel.isBlank() ? "not known yet" : Config.discordBanLogChannel);
 
         return status.toString();
     }
@@ -299,7 +332,8 @@ public final class BanLog {
                 + "\n**ip:** " + codes(report.ips());
     }
 
-    // "VPN check: <name> joined first time" for a lock, "... joined 3 times" for a locked account back; a free like a ban.
+    // "VPN check: <name> joined first time" for a lock, "... joined 3 times" for a locked account back; a free like a ban,
+    // and so a lock set by hand: "<Admin> locked <name>", with the reason when one was given.
     private static String lockMessage(PlayerLock.Event event) {
         if (event.kind() == PlayerLock.Event.Kind.FREED && PlayerLock.AUTO_FREE_ACTOR.equals(event.actor())) {
             return "VPN check: " + coloredName(event.name()) + " joined without a VPN and was freed"
@@ -309,6 +343,14 @@ public final class BanLog {
 
         if (event.kind() == PlayerLock.Event.Kind.FREED) {
             return actor(event.actor()) + " freed " + coloredName(event.name())
+                    + "\n**Server:** hub"
+                    + "\n**uuid:** " + code(event.uuid())
+                    + "\n**ip:** " + code(event.ip());
+        }
+
+        if (event.kind() == PlayerLock.Event.Kind.LOCKED_BY_HAND) {
+            return actor(event.actor()) + " locked " + coloredName(event.name())
+                    + (event.reason().isBlank() ? "" : " with the **reason:** " + DiscordFormat.playerText(event.reason()))
                     + "\n**Server:** hub"
                     + "\n**uuid:** " + code(event.uuid())
                     + "\n**ip:** " + code(event.ip());

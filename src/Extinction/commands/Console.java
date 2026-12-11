@@ -347,7 +347,7 @@ public final class Console {
         // Never takes the bot token: typed here it would sit in the server log for good. discord is null on a worker.
         commands.command("discordcommands").console()
                 .args("action:string?", "value:text?")
-                .description("Discord /ban, /unban, /free, /mute, /unmute and /approve: setup, role <name>, reload, off.")
+                .description("Discord /ban, /unban, /free, /flag, /mute, /unmute, /help, /search, /info and /approve: setup, role <name>, reload, off.")
                 .run(ctx -> {
                     String action = ctx.str("action", "").trim();
                     String value = ctx.str("value", "").trim();
@@ -359,7 +359,7 @@ public final class Console {
 
                     switch (action.toLowerCase()) {
                         case "" -> {
-                            PluginLog.info("Discord /ban, /unban, /free, /mute, /unmute and /approve:");
+                            PluginLog.info("Discord /ban, /unban, /free, /flag, /mute, /unmute, /help, /search, /info and /approve:");
 
                             for (String line : discord.statusLines()) {
                                 PluginLog.info("  @", line);
@@ -382,7 +382,7 @@ public final class Console {
                         }
                         case "off" -> {
                             discord.disable();
-                            PluginLog.info("Discord /ban, /unban, /free, /mute, /unmute and /approve are off. The commands stay visible in Discord until Discord drops them; this server simply refuses them.");
+                            PluginLog.info("Discord /ban, /unban, /free, /flag, /mute, /unmute, /help, /search, /info and /approve are off. The commands stay visible in Discord until Discord drops them; this server simply refuses them.");
                         }
                         case "reload" -> {
                             if (discord.reload()) {
@@ -619,6 +619,49 @@ public final class Console {
                     } else {
                         PluginLog.err("@", result.line());
                     }
+                });
+
+        // For a stored player, online or not, like banplayer. lock is null on a match server: the hub owns the lock list.
+        commands.command("flag").console()
+                .args("name/uuid:text")
+                .description("Lock a stored player's account by name or UUID, online or not.")
+                .run(ctx -> {
+                    String query = ctx.str("name/uuid", "").trim();
+
+                    if (lock == null) {
+                        PluginLog.err("Accounts are locked on the hub.");
+                        return;
+                    }
+
+                    if (query.isEmpty()) {
+                        PluginLog.err("Use: flag <name/uuid>");
+                        return;
+                    }
+
+                    storedPlayers.searchPlayerInfo(query, found -> {
+                        if (found.isEmpty()) {
+                            PluginLog.err("No stored players match '@'.", query);
+                            return;
+                        }
+
+                        if (found.size() > 1) {
+                            PluginLog.err("'@' matches @ players; be more specific or use a UUID:", query, found.size());
+
+                            for (StoredPlayers.PlayerInfo info : found) {
+                                PluginLog.info("@", PlayerStats.compactLine(info));
+                            }
+
+                            return;
+                        }
+
+                        PlayerLock.LockResult result = lock.lockByHand(found.get(0).uuid(), Bans.Origin.CONSOLE);
+
+                        if (result.locked()) {
+                            PluginLog.info("@", result.line());
+                        } else {
+                            PluginLog.err("@", result.line());
+                        }
+                    });
                 });
 
         commands.command("mute").console()

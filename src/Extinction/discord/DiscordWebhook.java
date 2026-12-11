@@ -15,8 +15,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 // The first send creates the message and asks Discord for its id (?wait=true); every later one edits it -
-// an edit notifies nobody. It also keeps the time until which Discord said to back off. Java's own
-// HttpClient, because Arc's Http cannot send a PATCH.
+// an edit notifies nobody. It also keeps the time until which Discord said to back off, and it remembers
+// the channel Discord answered from. Java's own HttpClient, because Arc's Http cannot send a PATCH.
 public final class DiscordWebhook {
 
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
@@ -38,6 +38,10 @@ public final class DiscordWebhook {
 
     private volatile String url = "";
     private volatile String messageId = "";
+
+    // The channel Discord answered the last send from: where this webhook's messages land. Blank until one was sent.
+    private volatile String channelId = "";
+
     private volatile boolean broken = false;
     private volatile String lastError = "";
     private volatile long lastSuccessMillis = 0L;
@@ -67,9 +71,11 @@ public final class DiscordWebhook {
                 .build();
     }
 
-    public void configure(String webhookUrl, String storedMessageId) {
+    // Shares its lock with the check in handleResponse, so an answer to the webhook before cannot slip in behind it.
+    public synchronized void configure(String webhookUrl, String storedMessageId) {
         this.url = webhookUrl == null ? "" : webhookUrl.trim();
         this.messageId = storedMessageId == null ? "" : storedMessageId.trim();
+        this.channelId = "";
         this.broken = false;
         this.lastError = "";
         this.consecutiveFailures = 0;
@@ -94,6 +100,10 @@ public final class DiscordWebhook {
 
     public String messageId() {
         return messageId;
+    }
+
+    public String channelId() {
+        return channelId;
     }
 
     /**
@@ -139,6 +149,9 @@ public final class DiscordWebhook {
             return;
         }
 
+        // The webhook this request goes through: by the time Discord answers, another one may be set, or none.
+        String sentThrough = url;
+
         client.sendAsync(
                         buildRequest(body, REQUEST_TIMEOUT, edit),
                         HttpResponse.BodyHandlers.ofString()
@@ -148,7 +161,7 @@ public final class DiscordWebhook {
                         if (error != null) {
                             recordFailure(rootMessage(error));
                         } else {
-                            handleResponse(response.statusCode(), response.body(), edit);
+                            handleResponse(response.statusCode(), response.body(), edit, sentThrough);
                         }
                     } finally {
                         sending.set(false);
@@ -164,12 +177,13 @@ public final class DiscordWebhook {
         }
 
         try {
+            String sentThrough = url;
             HttpResponse<String> response = client.send(
                     buildRequest(body, timeout, true),
                     HttpResponse.BodyHandlers.ofString()
             );
 
-            handleResponse(response.statusCode(), response.body(), true);
+            handleResponse(response.statusCode(), response.body(), true, sentThrough);
         } catch (Exception exception) {
             PluginLog.info(
                     "Discord offline notice could not be sent: @",
@@ -200,10 +214,17 @@ public final class DiscordWebhook {
                 : request.POST(HttpRequest.BodyPublishers.ofString(body)).build();
     }
 
-    private void handleResponse(int status, String body, boolean edit) {
+    private void handleResponse(int status, String body, boolean edit, String sentThrough) {
         if (status >= 200 && status < 300) {
             if (edit) {
                 captureMessageId(body);
+            }
+
+            // Only an answer to the webhook that is still set teaches the channel: a late one names the old channel.
+            synchronized (this) {
+                if (sentThrough.equals(url)) {
+                    captureChannel(body);
+                }
             }
 
             lastSuccessMillis = System.currentTimeMillis();
@@ -275,6 +296,23 @@ public final class DiscordWebhook {
                     "Could not read the Discord message id from the response: @",
                     exception.getMessage()
             );
+        }
+    }
+
+    // Reads the channel of the message Discord answered with; a reply without one teaches nothing.
+    private void captureChannel(String body) {
+        if (body == null || body.isBlank()) {
+            return;
+        }
+
+        try {
+            String channel = Jval.read(body).getString("channel_id", "");
+
+            if (!channel.isBlank()) {
+                channelId = channel;
+            }
+        } catch (Exception ignored) {
+            // No channel in the reply: nothing was learned.
         }
     }
 
