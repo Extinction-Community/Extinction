@@ -39,7 +39,7 @@ public final class Teams {
      * This means graph distance 3 is the minimum allowed distance between
      * two claimed start hexes.
      */
-    private static final int DEFAULT_MINIMUM_START_DISTANCE = 3;
+    private static final int DEFAULT_MINIMUM_START_DISTANCE = 2;
 
     // Start A -> hex -> Start B. A match FFA has no cap on players: at the normal distance of 3 the safe
     // hexes could run out before everyone had a start, leaving late joiners on Fallen. One hex less between
