@@ -4,22 +4,19 @@ import Extinction.map.Ores;
 import Extinction.map.Vents;
 import Extinction.map.Resources.GenerationContext;
 import Extinction.map.Resources.NoisePreset;
-import arc.util.Log;
 import mindustry.content.Blocks;
 import mindustry.content.Items;
 import mindustry.content.Planets;
 import mindustry.type.Planet;
 import mindustry.world.Block;
-import mindustry.world.blocks.environment.StaticWall;
 import mindustry.world.blocks.storage.CoreBlock.CoreBuild;
 
 public final class Erekir extends PlanetConfig {
-    @Override public Block getFloor() { return Blocks.yellowStone; }
-    @Override public Block getWall() { return Blocks.yellowStoneWall; }
+    @Override public Block getFloor() { return Blocks.crystallineStone; }
+    @Override public Block getWall() { return Blocks.duneWall; }
     @Override public void generateResources(GenerationContext context) {
-        Log.info(Blocks.yellowStoneWall instanceof StaticWall);
         Ores.generateOres(context, new NoisePreset[]{
-                Ores.orePreset(Blocks.yellowStoneWall, 542, 17f, 0.83f, 1f, 0.11f, 100.0f),
+                Ores.orePreset(this.getWall(), 542, 17f, 0.83f, 1f, 0.11f, 100.0f),
                 Ores.orePreset(Blocks.arkyciteFloor, 701, 45f, 0.88f, 3.5f, 0.2f, 100.0f),
                 Ores.orePreset(Blocks.slag, 359, 45f, 0.88f, 3.5f, 0.2f, 100.0f),
                 Ores.orePreset(Blocks.oreBeryllium, 601, 45f, 0.77f, 3.5f, 0.6f, 100.0f),
@@ -30,7 +27,7 @@ public final class Erekir extends PlanetConfig {
                 Ores.orePreset(Blocks.wallOreGraphite, 312, 35f, 0.65f, 5f, 0.6f, 100.0f),
                 Ores.orePreset(Blocks.wallOreBeryllium, 601, 45f, 0.63f, 3.5f, 0.6f, 100.0f),
         });
-        Vents.generateVents(context, 6, 7, Blocks.yellowStoneVent);
+        Vents.generateVents(context, 6, 7, Blocks.crystallineVent);
     }
 
     @Override public Planet getPlanet() { return Planets.erekir; }
