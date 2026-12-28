@@ -61,6 +61,7 @@ public final class Rules {
         Vars.state.rules.waves = false;
         Vars.state.rules.winWave = 0;
         Vars.state.rules.pvp = true;
+        Vars.state.rules.fog = false;
         Vars.state.rules.pvpAutoPause = false; // (we implement our own)
         Vars.state.rules.canGameOver = false;
         Vars.state.rules.reactorExplosions = false;

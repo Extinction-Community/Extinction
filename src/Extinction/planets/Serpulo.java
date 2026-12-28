@@ -31,6 +31,7 @@ public final class Serpulo extends PlanetConfig {
     @Override public Block getFloor() { return Blocks.darksand; }
     @Override public Block getWall() { return Blocks.dirtWall; }
     @Override public void generateResources(GenerationContext context) {
+        // TODO: waiting for vinnys permission to turn these into ores
         Liquids.generateWaterPatches(
                 context,
                 Config.waterSettings

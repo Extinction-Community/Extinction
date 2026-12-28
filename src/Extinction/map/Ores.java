@@ -9,12 +9,10 @@ import Extinction.map.Resources.HexCenter;
 import Extinction.map.Resources.NoisePreset;
 import Extinction.map.Resources.TilePoint;
 import Extinction.round.Hexes;
-import arc.util.Log;
 import mindustry.Vars;
 import mindustry.content.Blocks;
 import mindustry.world.Block;
 import mindustry.world.Tile;
-import mindustry.world.blocks.defense.Wall;
 import mindustry.world.blocks.environment.Floor;
 import mindustry.world.blocks.environment.OreBlock;
 import mindustry.world.blocks.environment.StaticWall;
@@ -132,7 +130,6 @@ public final class Ores {
                     preset.block() instanceof OreBlock ore && !ore.wallOre
                     && canCarryOreOverlay(tile)
                     && insideOreMask(x, y, centers)
-                    && tile.floor() == Config.planet.getFloor()
                 ) {
                     if (passes.getAsBoolean()) {
                         tile.setOverlay(preset.block());
@@ -164,10 +161,10 @@ public final class Ores {
                     }
                 }
 
-                // liquids
+                // custom floors
                 if(preset.block() instanceof Floor floor
-                    && floor.isLiquid 
                     && insideOreMask(x, y, centers)
+                    && !(floor instanceof OreBlock)
                     && tile.block() == Blocks.air
                 ) {
                     if (passes.getAsBoolean()) {

@@ -31,15 +31,12 @@ public final class Vents {
             Geometry.circle(center.x(), center.y(), VENT_MAX_RADIUS, (bottomLeftX, bottomLeftY) -> {
                 Point2 bottomLeft = new Point2(bottomLeftX, bottomLeftY);
 
-                // TODO: core alignment is a mess
-                int offset = 2;
-                // make sure we are inside the hex
-                if (Resources.squaredDistance(center.x() + offset, center.y() + offset, bottomLeftX + VENT_SIZE,
+                if (Resources.squaredDistance(center.x(), center.y(), bottomLeftX + VENT_SIZE,
                         bottomLeftY + VENT_SIZE) >= VENT_MAX_RADIUS_SQUARED) {
                     return;
                 }
                 // make sure we stay away from core
-                if (Resources.squaredDistance(center.x() + offset, center.y() + offset, bottomLeftX + VENT_SIZE,
+                if (Resources.squaredDistance(center.x(), center.y(), bottomLeftX + VENT_SIZE,
                         bottomLeftY + VENT_SIZE) <= VENT_SAFE_RADIUS_SQUARED) {
                     return;
                 }

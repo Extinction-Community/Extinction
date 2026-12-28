@@ -1,11 +1,13 @@
 // Taking a core: the five seconds the hex stands empty, the wipe, and the new core.
 package Extinction.round;
 
+import Extinction.Config;
 import Extinction.round.Hexes.HexSlot;
 
 import arc.util.Log;
 import arc.util.Time;
 import arc.Events;
+import arc.math.geom.Geometry;
 import mindustry.Vars;
 import mindustry.content.Blocks;
 import mindustry.game.Team;
@@ -509,21 +511,24 @@ public final class CoreCapture {
 
     public static final class CoreMarkerFloor {
 
-        private static final int MARKER_RADIUS = 1;
+        private static final int MARKER_SIZE = Config.planet.getFallenCore().size;
 
         private CoreMarkerFloor() {
         }
 
         public static void place(int centerX, int centerY) {
+            int startX = (int) Math.ceil(centerX - MARKER_SIZE / 2) + 1;
+            int startY = (int) Math.ceil(centerY - MARKER_SIZE / 2) + 1;
+
             for (
-                    int y = centerY - MARKER_RADIUS;
-                    y <= centerY + MARKER_RADIUS;
-                    y++
+                    int x = startX;
+                    x < startX + MARKER_SIZE;
+                    x++
             ) {
                 for (
-                        int x = centerX - MARKER_RADIUS;
-                        x <= centerX + MARKER_RADIUS;
-                        x++
+                        int y = startY;
+                        y < startY + MARKER_SIZE;
+                        y++
                 ) {
                     Tile tile = Vars.world.tile(x, y);
 
