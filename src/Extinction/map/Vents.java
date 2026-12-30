@@ -31,13 +31,13 @@ public final class Vents {
             Geometry.circle(center.x(), center.y(), VENT_MAX_RADIUS, (bottomLeftX, bottomLeftY) -> {
                 Point2 bottomLeft = new Point2(bottomLeftX, bottomLeftY);
 
-                if (Resources.squaredDistance(center.x(), center.y(), bottomLeftX + VENT_SIZE,
-                        bottomLeftY + VENT_SIZE) >= VENT_MAX_RADIUS_SQUARED) {
+                if (Resources.squaredDistance(center.x(), center.y(), bottomLeftX + VENT_SIZE - 1,
+                        bottomLeftY + VENT_SIZE - 1) >= VENT_MAX_RADIUS_SQUARED) {
                     return;
                 }
                 // make sure we stay away from core
-                if (Resources.squaredDistance(center.x(), center.y(), bottomLeftX + VENT_SIZE,
-                        bottomLeftY + VENT_SIZE) <= VENT_SAFE_RADIUS_SQUARED) {
+                if (Resources.squaredDistance(center.x(), center.y(), bottomLeftX + VENT_SIZE - 1,
+                        bottomLeftY + VENT_SIZE - 1) <= VENT_SAFE_RADIUS_SQUARED) {
                     return;
                 }
                 // TODO: this is a bit performance heavy i guess, there is probably a smarter way
@@ -46,6 +46,7 @@ public final class Vents {
                         Point2 position = bottomLeft.cpy();
                         position.add(new Point2(ventX, ventY));
                         Tile tile = Vars.world.tile(position.x, position.y);
+                        if (tile == null) { return; } // shouldn't be but it doesn't hurt to check
                         if (!tile.block().isAir()) { return; } // make sure we staw away from walls
                         if (tile.floor().isLiquid) { return; } // make sure we stay away from liquid puddles
                     }
@@ -70,7 +71,7 @@ public final class Vents {
                 }
             };
 
-            int ventCount = context.random().nextInt(minVents, maxVents);
+            int ventCount = context.random().nextInt(minVents, maxVents + 1);
             for (int ventI = 0; ventI < ventCount; ventI++) {
                 // each time we pick a random valid position, place a vent there and remove all
                 // surrounding valid positions if present
