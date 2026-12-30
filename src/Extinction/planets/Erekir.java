@@ -4,10 +4,15 @@ import Extinction.map.Ores;
 import Extinction.map.Vents;
 import Extinction.map.Resources.GenerationContext;
 import Extinction.map.Resources.NoisePreset;
+import Extinction.round.BuildCheckpoints;
+import Extinction.round.BuildCheckpoints.BlockStep;
+import Extinction.round.BuildCheckpoints.UnitStep;
 import Extinction.round.Hexes.HexLayoutKind;
 import mindustry.content.Blocks;
 import mindustry.content.Items;
 import mindustry.content.Planets;
+import mindustry.content.UnitTypes;
+import mindustry.game.Team;
 import mindustry.type.Planet;
 import mindustry.world.Block;
 import mindustry.world.blocks.storage.CoreBlock.CoreBuild;
@@ -42,5 +47,17 @@ public final class Erekir extends PlanetConfig {
         core.items.add(Items.graphite, 410);
         core.items.add(Items.silicon, 410);
         core.items.add(Items.tungsten, 200);
+    }
+    @Override public void scheduleBuildOrder(Team team, BuildCheckpoints buildCheckpoints) {
+        buildCheckpoints.addStep(new BlockStep(Blocks.electrolyzer), "Electrolyzer", team);
+        buildCheckpoints.addStep(new BlockStep(Blocks.impactDrill), "Impact drill", team);
+        buildCheckpoints.addStep(new UnitStep(UnitTypes.locus), "Locus", team);
+        buildCheckpoints.addStep(new BlockStep(Blocks.chemicalCombustionChamber), "CCC", team);
+        buildCheckpoints.addStep(new BlockStep(Blocks.largePlasmaBore), "Advanced plasma bore", team);
+        buildCheckpoints.addStep(new BlockStep(Blocks.afflict), "Afflict", team);
+        buildCheckpoints.addStep(new BlockStep(Blocks.titan), "Titan", team);
+        buildCheckpoints.addStep(new BlockStep(Blocks.carbideCrucible), "Carbide", team);
+        buildCheckpoints.addStep(new BlockStep(Blocks.surgeCrucible), "Surge alloy", team);
+        buildCheckpoints.addStep(new BlockStep(Blocks.phaseSynthesizer), "Phase fabric", team);
     }
 }

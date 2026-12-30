@@ -1,5 +1,6 @@
 package Extinction.round;
 
+import Extinction.Config;
 import arc.struct.*;
 import mindustry.content.*;
 import mindustry.game.EventType.BlockBuildEndEvent;
@@ -11,10 +12,10 @@ import mindustry.gen.Player;
 
 public final class BuildCheckpoints {
     private final Seq<ObjectSet<UnitType>> unitGroups = new Seq<>();
-    private int offensiveT2Group;
-    private int t3Group;
-    private int t4Group;
-    private int t5Group;
+    public static int offensiveT2Group;
+    public static int t3Group;
+    public static int t4Group;
+    public static int t5Group;
 
     private final ObjectMap<Integer, ObjectSet<Step>> buildOrders = new ObjectMap<Integer, ObjectSet<Step>>();
     private final ObjectMap<Step, String> stepNames = new ObjectMap<Step, String>();
@@ -72,13 +73,13 @@ public final class BuildCheckpoints {
         return -1;
     }
 
-    private void addStep(Step step, String name, Team team) {
+    public void addStep(Step step, String name, Team team) {
         stepNames.put(step, name);
         buildOrders.get(team.id).add(step);
     }
 
     // TODO: more build orders
-    public void scheduleDomeRush(Team team) {
+    public void scheduleBuildOrder(Team team) {
         ensureUnitGroups();
 
         if (!buildOrders.containsKey(team.id)) {
@@ -86,17 +87,7 @@ public final class BuildCheckpoints {
             completedStepsLog.put(team.id, "");
         }
 
-        addStep(new BlockStep(Blocks.blastDrill), "Airblast", team);
-        addStep(new UnitStep(UnitTypes.poly), "Polies", team);
-        addStep(new BlockStep(Blocks.plastaniumCompressor), "Plastanium", team);
-        addStep(new BlockStep(Blocks.surgeSmelter), "Surge alloy", team);
-        addStep(new BlockStep(Blocks.siliconCrucible), "Crucible", team);
-        addStep(new BlockStep(Blocks.overdriveDome), "Overdrive Dome", team);
-
-        addStep(new UnitGroupStep(offensiveT2Group), "Offensive T2", team);
-        addStep(new UnitGroupStep(t3Group), "T3", team);
-        addStep(new UnitGroupStep(t4Group), "T4", team);
-        addStep(new UnitGroupStep(t5Group), "T5", team);
+        Config.planet.scheduleBuildOrder(team, this);
     }
 
     public void showCheckpoints(Player player) {
@@ -110,7 +101,7 @@ public final class BuildCheckpoints {
 
     public void checkForStep(Step checkStep, Team team) {
         if (!buildOrders.containsKey(team.id))
-            scheduleDomeRush(team);
+            this.scheduleBuildOrder(team);
 
         ObjectSet<Step> steps = buildOrders.get(team.id);
         Step step = steps.get(checkStep);
@@ -134,7 +125,7 @@ public final class BuildCheckpoints {
     }
 
     public void handleTeamCreated(Team team) {
-        scheduleDomeRush(team);
+        scheduleBuildOrder(team);
     }
 
     private void announce(Team team, Step step) {
@@ -148,13 +139,13 @@ public final class BuildCheckpoints {
     private interface Step {
     }
 
-    private record BlockStep(Block block) implements Step {
+    public record BlockStep(Block block) implements Step {
     }
 
-    private record UnitStep(UnitType unit) implements Step {
+    public record UnitStep(UnitType unit) implements Step {
     }
 
-    private record UnitGroupStep(Integer group) implements Step {
+    public record UnitGroupStep(Integer group) implements Step {
     }
 
 }

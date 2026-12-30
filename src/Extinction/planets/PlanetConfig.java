@@ -1,7 +1,9 @@
 package Extinction.planets;
 
+import Extinction.round.BuildCheckpoints;
 import Extinction.round.Hexes.HexLayoutKind;
 import Extinction.map.Resources.GenerationContext;
+import mindustry.game.Team;
 import mindustry.type.Planet;
 import mindustry.world.Block;
 import mindustry.world.blocks.storage.CoreBlock.CoreBuild;
@@ -21,4 +23,5 @@ public abstract class PlanetConfig {
     public abstract Block  getFallenCore();
     public abstract String getStartSchematic();
     public abstract void fillStartingItems(CoreBuild core);
+    public abstract void scheduleBuildOrder(Team team, BuildCheckpoints buildCheckpoints);
 }

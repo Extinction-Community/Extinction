@@ -3,11 +3,14 @@ package Extinction.planets;
 import Extinction.map.Ores;
 import Extinction.map.Resources.GenerationContext;
 import Extinction.map.Resources.NoisePreset;
-import Extinction.Config;
 import Extinction.round.Hexes.HexLayoutKind;
+import Extinction.round.BuildCheckpoints;
+import Extinction.round.BuildCheckpoints.*;
 import mindustry.content.Blocks;
 import mindustry.content.Items;
 import mindustry.content.Planets;
+import mindustry.content.UnitTypes;
+import mindustry.game.Team;
 import mindustry.type.Planet;
 import mindustry.world.Block;
 import mindustry.world.blocks.storage.CoreBlock.CoreBuild;
@@ -57,5 +60,18 @@ public final class Serpulo extends PlanetConfig {
         core.items.add(Items.titanium, 50);
         core.items.add(Items.scrap, 1000);
         core.items.add(Items.silicon, 400);
+    }
+    @Override public void scheduleBuildOrder(Team team, BuildCheckpoints buildCheckpoints) {
+        buildCheckpoints.addStep(new BlockStep(Blocks.blastDrill), "Airblast", team);
+        buildCheckpoints.addStep(new UnitStep(UnitTypes.poly), "Polies", team);
+        buildCheckpoints.addStep(new BlockStep(Blocks.plastaniumCompressor), "Plastanium", team);
+        buildCheckpoints.addStep(new BlockStep(Blocks.surgeSmelter), "Surge alloy", team);
+        buildCheckpoints.addStep(new BlockStep(Blocks.siliconCrucible), "Crucible", team);
+        buildCheckpoints.addStep(new BlockStep(Blocks.overdriveDome), "Overdrive Dome", team);
+
+        buildCheckpoints.addStep(new UnitGroupStep(BuildCheckpoints.offensiveT2Group), "Offensive T2", team);
+        buildCheckpoints.addStep(new UnitGroupStep(BuildCheckpoints.t3Group), "T3", team);
+        buildCheckpoints.addStep(new UnitGroupStep(BuildCheckpoints.t4Group), "T4", team);
+        buildCheckpoints.addStep(new UnitGroupStep(BuildCheckpoints.t5Group), "T5", team);
     }
 }
