@@ -119,7 +119,7 @@ final class Walls {
                         int min = ringRadius * ringRadius;
                         int outerRingRadius = ringRadius + Config.planet.getHexLayout().ringThickness;
                         int max = outerRingRadius * outerRingRadius;
-                        if (distanceSquared >= min && distanceSquared <= max) {
+                        if (distanceSquared >= min && distanceSquared < max) {
                             int slot = (int) Math.floor(
                                     (direction + Math.PI) / (2 * Math.PI) * WALL_PASSAGE_SLOTS
                             );
