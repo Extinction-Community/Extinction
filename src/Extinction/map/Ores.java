@@ -175,6 +175,7 @@ public final class Ores {
                 // walls
                 if(preset.block() instanceof StaticWall wall
                     && tile.block() == Blocks.air
+                    && insideOreMask(x, y, centers)
                 ) {
                     if (passes.getAsBoolean()) {
                         tile.setBlock(wall);
