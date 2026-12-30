@@ -49,6 +49,7 @@ public final class Erekir extends PlanetConfig {
         core.items.add(Items.tungsten, 200);
     }
     @Override public void scheduleBuildOrder(Team team, BuildCheckpoints buildCheckpoints) {
+        buildCheckpoints.addStep(new UnitStep(UnitTypes.stell), "Stell", team);
         buildCheckpoints.addStep(new BlockStep(Blocks.electrolyzer), "Electrolyzer", team);
         buildCheckpoints.addStep(new BlockStep(Blocks.impactDrill), "Impact drill", team);
         buildCheckpoints.addStep(new UnitStep(UnitTypes.locus), "Locus", team);
