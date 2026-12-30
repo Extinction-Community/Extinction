@@ -30,10 +30,9 @@ public final class Layout {
 
     static final int OUTER_RADIUS = Hexes.HEX_RADIUS;
 
-    // Hex centers are one diameter apart horizontally; staggered rows shift by one radius and step by radius * sqrt(3).
-    static final int HORIZONTAL_DX = Hexes.HEX_RADIUS * 2;
-    public static final int DIAGONAL_DX = Hexes.HEX_RADIUS;
-    public static final int DIAGONAL_DY = (int) Math.round(Hexes.HEX_RADIUS * Math.sqrt(3));
+    static final int HORIZONTAL_DX = Config.planet.getHexLayout().horizontalDx;
+    public static final int DIAGONAL_DX = Config.planet.getHexLayout().diagonalDx;
+    public static final int DIAGONAL_DY = Config.planet.getHexLayout().diagonalDy;
 
     private static final int OUTER_BUFFER = 10;
 

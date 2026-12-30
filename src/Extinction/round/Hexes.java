@@ -2,7 +2,6 @@
 package Extinction.round;
 
 import Extinction.Config;
-import Extinction.map.Layout;
 import Extinction.round.Hexes.HexSlot;
 
 import mindustry.Vars;
@@ -26,13 +25,18 @@ public final class Hexes {
      * ore placement is bounded by it, and Extinction converts it to space.
      */
     public static final int HEX_RADIUS = Config.planet.getHexLayout().hexSize;
-    public static final int HEX_ZONE_RADIUS =
-            Config.planet.getHexLayout() == HexLayoutKind.Compact
-                    ? HEX_RADIUS
-                    : (int) Math.ceil(
-                            (Layout.DIAGONAL_DX * Layout.DIAGONAL_DX + Layout.DIAGONAL_DY * Layout.DIAGONAL_DY)
-                                    / (2.0 * Layout.DIAGONAL_DY)
-                    );
+    public static final int HEX_ZONE_RADIUS = zoneRadius(Config.planet.getHexLayout());
+
+    private static int zoneRadius(HexLayoutKind layout) {
+        if (layout == HexLayoutKind.Compact) {
+            return HEX_RADIUS;
+        }
+
+        return (int) Math.ceil(
+                (layout.diagonalDx * layout.diagonalDx + layout.diagonalDy * layout.diagonalDy)
+                        / (2.0 * layout.diagonalDy)
+        );
+    }
 
     /**
      * Extinction converts each collapsed logical hex circle into space without
@@ -340,21 +344,36 @@ public final class Hexes {
 
     // TODO: rewrite. this should be an abstract class generating walls itself instead
     public enum HexLayoutKind {
-        Compact(7, 9, 39, 0, 0),
-        Circles(3, 5, 60, 35, 4);
+        Compact(7, 9, 39, 0, 0, 74, 37, 64),
+        Circles(3, 5, 60, 35, 4, 120, 60, 104);
 
         public final int shortRowCols;
         public final int rows;
         public final int hexSize;
         public final int ringRadius;
         public final int ringThickness;
+        public final int horizontalDx;
+        public final int diagonalDx;
+        public final int diagonalDy;
 
-        HexLayoutKind(int shortRowCols, int rows, int hexSize, int ringRadius, int ringThickness) {
+        HexLayoutKind(
+                int shortRowCols,
+                int rows,
+                int hexSize,
+                int ringRadius,
+                int ringThickness,
+                int horizontalDx,
+                int diagonalDx,
+                int diagonalDy
+        ) {
             this.shortRowCols = shortRowCols;
             this.rows = rows;
             this.hexSize = hexSize;
             this.ringRadius = ringRadius;
             this.ringThickness = ringThickness;
+            this.horizontalDx = horizontalDx;
+            this.diagonalDx = diagonalDx;
+            this.diagonalDy = diagonalDy;
         }
     }
 }
