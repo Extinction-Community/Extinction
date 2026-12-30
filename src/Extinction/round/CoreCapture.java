@@ -517,8 +517,8 @@ public final class CoreCapture {
         }
 
         public static void place(int centerX, int centerY) {
-            int startX = (int) Math.ceil(centerX - MARKER_SIZE / 2) + 1;
-            int startY = (int) Math.ceil(centerY - MARKER_SIZE / 2) + 1;
+            int startX = centerX - (MARKER_SIZE - 1) / 2;
+            int startY = centerY - (MARKER_SIZE - 1) / 2;
 
             for (
                     int x = startX;
