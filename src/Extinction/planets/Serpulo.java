@@ -51,6 +51,7 @@ public final class Serpulo extends PlanetConfig {
 
     @Override public Planet getPlanet() { return Planets.serpulo; }
 
+    @Override public Block getDefaultCore() { return Blocks.coreShard; }
     @Override public Block getFallenCore() { return Blocks.coreNucleus; }
     @Override public String getStartSchematic() { return START_SCHEMATIC_BASE64; }
     @Override public void fillStartingItems(CoreBuild core) {

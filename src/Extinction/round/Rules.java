@@ -137,12 +137,15 @@ public final class Rules {
 
         /*
          * Vanilla calculates the final cap from the base rule plus the team's
-         * accumulated per-building modifiers. Increase all three vanilla core
-         * blocks for future captures and adjust already existing cores once.
+         * accumulated per-building modifiers. Increase every core block for
+         * future captures and adjust already existing cores once.
          */
         Blocks.coreShard.unitCapModifier += additional;
         Blocks.coreFoundation.unitCapModifier += additional;
         Blocks.coreNucleus.unitCapModifier += additional;
+        Blocks.coreBastion.unitCapModifier += additional;
+        Blocks.coreCitadel.unitCapModifier += additional;
+        Blocks.coreAcropolis.unitCapModifier += additional;
 
         for (Team team : Team.all) {
             int existingCoreCount = team.data().cores.size;

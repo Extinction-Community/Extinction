@@ -17,6 +17,7 @@ public abstract class PlanetConfig {
 
     public abstract Planet getPlanet();
 
+    public abstract Block getDefaultCore();
     public abstract Block  getFallenCore();
     public abstract String getStartSchematic();
     public abstract void fillStartingItems(CoreBuild core);

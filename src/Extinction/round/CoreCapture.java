@@ -169,7 +169,7 @@ public final class CoreCapture {
         }
 
         Log.info(
-                "[EvictMapGenerator] Core destroyed at hex (@,@). defender=#@ attacker=#@. Clearing buildings and placing a Core Shard in 5 seconds.",
+                "[EvictMapGenerator] Core destroyed at hex (@,@). defender=#@ attacker=#@. Clearing buildings and placing the default core in 5 seconds.",
                 c.hex.col, c.hex.row, c.defender.id, c.attacker.id
         );
 
@@ -204,12 +204,12 @@ public final class CoreCapture {
         roundEnd.checkVictory();
 
         if (!roundTime.isRoundActiveForSystems()) {
-            Log.info("[EvictMapGenerator] Final capture resolved the round before replacement Core Shard placement.");
+            Log.info("[EvictMapGenerator] Final capture resolved the round before replacement core placement.");
             return;
         }
 
         Log.info(
-                "[EvictMapGenerator] Waiting 5 seconds for team #@ Core Shard at captured hex (@,@).",
+                "[EvictMapGenerator] Waiting 5 seconds for team #@ default core at captured hex (@,@).",
                 c.attacker.id, c.hex.col, c.hex.row
         );
 
@@ -241,7 +241,7 @@ public final class CoreCapture {
             );
         }
 
-        if (placeCore(c.hex, Blocks.coreShard, c.attacker, "capture")) {
+        if (placeCore(c.hex, Config.planet.getDefaultCore(), c.attacker, "capture")) {
             // Do not clear the shard's items: a team's cores share one inventory,
             // so clearing it would wipe the attacker's resources from every core.
             c.hex.ownerTeamId = c.attacker.id;
@@ -249,7 +249,7 @@ public final class CoreCapture {
             c.hex.capturing = false;
 
             Log.info(
-                    "[EvictMapGenerator] Capture complete at hex (@,@): team #@ -> team #@ with a Core Shard and no bonus items.@",
+                    "[EvictMapGenerator] Capture complete at hex (@,@): team #@ -> team #@ with a default core and no bonus items.@",
                     c.hex.col, c.hex.row, c.defender.id, c.attacker.id,
                     attempt > 0 ? " (after " + attempt + " retr(y/ies))" : ""
             );
@@ -259,7 +259,7 @@ public final class CoreCapture {
         // Center tile still blocked: keep the hex the attacker's and retry.
         if (attempt < MAX_REPLACEMENT_RETRIES) {
             Log.warn(
-                    "[EvictMapGenerator] Capture at hex (@,@): replacement Core Shard for team #@ not verified on attempt @/@; retrying in @ ticks.",
+                    "[EvictMapGenerator] Capture at hex (@,@): replacement core for team #@ not verified on attempt @/@; retrying in @ ticks.",
                     c.hex.col, c.hex.row, c.attacker.id, attempt + 1, MAX_REPLACEMENT_RETRIES, (int) REPLACEMENT_RETRY_DELAY_TICKS
             );
             Time.run(REPLACEMENT_RETRY_DELAY_TICKS, () -> replaceCapturedCore(c, attempt + 1));
@@ -272,7 +272,7 @@ public final class CoreCapture {
         c.hex.capturing = false;
 
         Log.err(
-                "[EvictMapGenerator] Capture at hex (@,@) could not place a verified Core Shard for team #@ after @ attempts. The hex is now unowned so it cannot block victory as a phantom core. See the placement diagnostics above for what blocked the center tile.",
+                "[EvictMapGenerator] Capture at hex (@,@) could not place a verified replacement core for team #@ after @ attempts. The hex is now unowned so it cannot block victory as a phantom core. See the placement diagnostics above for what blocked the center tile.",
                 c.hex.col, c.hex.row, c.attacker.id, MAX_REPLACEMENT_RETRIES + 1
         );
     }

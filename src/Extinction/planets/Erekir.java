@@ -34,7 +34,8 @@ public final class Erekir extends PlanetConfig {
 
     @Override public Planet getPlanet() { return Planets.erekir; }
 
-    @Override public Block getFallenCore() { return Blocks.coreBastion; }    
+    @Override public Block getDefaultCore() { return Blocks.coreBastion; }
+    @Override public Block getFallenCore() { return Blocks.coreBastion; }
     @Override public String getStartSchematic() { return "bXNjaAF4nGNgZWBlYeBKzs8rSc0r8U0sYGCqrmVgy0lMSs0pZmCKjmVgyUvMTWVgd84sSUxJzWHgTkktTi7KLCjJzM9jYGBk4EnOL0rVTYbKgkQYmICQAQAUXRYu"; } // ? add a starting base for erekir too?
     @Override public void fillStartingItems(CoreBuild core) {
         core.items.add(Items.beryllium, 1100);
