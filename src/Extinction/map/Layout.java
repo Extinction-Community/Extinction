@@ -3,6 +3,7 @@ package Extinction.map;
 
 import Extinction.Config;
 import Extinction.round.Hexes;
+import Extinction.round.Hexes.HexLayoutKind;
 import Extinction.round.Hexes.HexSlot;
 
 import java.util.ArrayDeque;
@@ -17,25 +18,22 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 
-final class Layout {
+public final class Layout {
 
     // ---------------------------------------------------------------------
     // Geometry measured from the editor reference map
     // ---------------------------------------------------------------------
 
-    static final int SHORT_ROW_COLS = Hexes.SHORT_ROW_COLS;
-    static final int LONG_ROW_COLS = Hexes.LONG_ROW_COLS;
-    static final int ROWS = Hexes.ROWS;
+    static final int SHORT_ROW_COLS = Config.planet.getHexLayout().shortRowCols;
+    static final int LONG_ROW_COLS = SHORT_ROW_COLS + 1;
+    static final int ROWS = Config.planet.getHexLayout().rows;
 
     static final int OUTER_RADIUS = Hexes.HEX_RADIUS;
 
-    // 74, not 75: "75 tiles from center to center" was counted inclusively in the editor. With 75 the
-    // shared middle falls between two tile columns and every center becomes two tiles wide.
-    static final int HORIZONTAL_DX = 74;
-
-    // With 74 horizontal distance, 37 is the exact half-row shift.
-    private static final int DIAGONAL_DX = 37;
-    private static final int DIAGONAL_DY = 64;
+    // Hex centers are one diameter apart horizontally; staggered rows shift by one radius and step by radius * sqrt(3).
+    static final int HORIZONTAL_DX = Hexes.HEX_RADIUS * 2;
+    public static final int DIAGONAL_DX = Hexes.HEX_RADIUS;
+    public static final int DIAGONAL_DY = (int) Math.round(Hexes.HEX_RADIUS * Math.sqrt(3));
 
     private static final int OUTER_BUFFER = 10;
 
@@ -539,6 +537,10 @@ final class Layout {
     }
 
     private EdgeType chooseEdgeType(Random random) {
+        if (Config.planet.getHexLayout() == HexLayoutKind.Circles) {
+            return EdgeType.OPEN;
+        }
+
         double value = random.nextDouble();
 
         if (value < fullWallChance()) {

@@ -1,11 +1,13 @@
 // The layout turned into wall tiles: every tile's zone, then one template per pair of neighbouring hexes.
 package Extinction.map;
 
+import Extinction.Config;
 import Extinction.map.Layout.Cell;
 import Extinction.map.Layout.Edge;
 import Extinction.map.Layout.EdgeType;
 import Extinction.map.Layout.Point;
 import Extinction.round.Hexes;
+import Extinction.round.Hexes.HexLayoutKind;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -15,11 +17,14 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 
 final class Walls {
 
-    private static final int OUTER_RADIUS = Hexes.HEX_RADIUS;
+    private static final int OUTER_RADIUS = Hexes.HEX_ZONE_RADIUS;
+    private static final int WALL_PASSAGE_SLOTS = 10;
+    private static final int WALL_PASSAGES_PER_HEX = 3;
 
     // Width of the open doorway cut across PASSAGE walls.
     // This is independent of the wall thickness. The wall thickness itself
@@ -74,6 +79,7 @@ final class Walls {
         // 1 = inside a circle, outside all inner polygons: variable gray zone
         // 2 = inside an inner polygon: guaranteed Dark Sand
         byte[][] zones = new byte[height][width];
+        Random random = new Random();
 
         for (Cell cell : normalCells) {
             Point center = centers.get(cell);
@@ -83,13 +89,46 @@ final class Walls {
             int minY = Math.max(0, center.y() - OUTER_RADIUS);
             int maxY = Math.min(height - 1, center.y() + OUTER_RADIUS);
 
+            boolean[] passages = new boolean[WALL_PASSAGE_SLOTS];
+            if (Config.planet.getHexLayout() == HexLayoutKind.Circles) {
+                for (int j = WALL_PASSAGE_SLOTS - WALL_PASSAGES_PER_HEX; j < WALL_PASSAGE_SLOTS; j++) {
+                    int slot = random.nextInt(j + 1);
+                    if (passages[slot]) {
+                        passages[j] = true;
+                    } else {
+                        passages[slot] = true;
+                    }
+                }
+            }
+
             for (int y = minY; y <= maxY; y++) {
                 for (int x = minX; x <= maxX; x++) {
                     int dx = x - center.x();
                     int dy = y - center.y();
 
-                    if (dx * dx + dy * dy <= OUTER_RADIUS * OUTER_RADIUS && zones[y][x] == 0) {
+                    int distanceSquared = dx * dx + dy * dy;
+                    if (distanceSquared <= OUTER_RADIUS * OUTER_RADIUS && zones[y][x] == 0) {
                         zones[y][x] = 1;
+                    }
+
+                    if (Config.planet.getHexLayout() == HexLayoutKind.Circles) {
+                        // rings
+                        double direction = Math.atan2(dy, dx);
+
+                        int ringRadius = Config.planet.getHexLayout().ringRadius;
+                        int min = ringRadius * ringRadius;
+                        int outerRingRadius = ringRadius + Config.planet.getHexLayout().ringThickness;
+                        int max = outerRingRadius * outerRingRadius;
+                        if (distanceSquared >= min && distanceSquared <= max) {
+                            int slot = (int) Math.floor(
+                                    (direction + Math.PI) / (2 * Math.PI) * WALL_PASSAGE_SLOTS
+                            );
+                            slot = Math.min(slot, WALL_PASSAGE_SLOTS - 1);
+
+                            if (!passages[slot]) {
+                                zones[y][x] = 0;
+                            }
+                        }
                     }
                 }
             }
@@ -470,8 +509,8 @@ final class Walls {
     }
 
     static int horizontalGreyBandWidth() {
-        // The tiles strictly between the guaranteed-floor polygons of two horizontal neighbours:
-        // 74 - 34 - 34 - 1 = 5 today. The -1 is there because tile coordinates are inclusive.
+        // The tiles strictly between the guaranteed-floor polygons of two horizontal neighbours.
+        // The -1 is there because tile coordinates are inclusive.
         return Layout.HORIZONTAL_DX - 2 * supportDistance(1.0, 0.0) < 1.0
                 ? 0
                 : (int) Math.round(Layout.HORIZONTAL_DX - 2 * supportDistance(1.0, 0.0) - 1.0);

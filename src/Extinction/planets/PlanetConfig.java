@@ -1,5 +1,6 @@
 package Extinction.planets;
 
+import Extinction.round.Hexes.HexLayoutKind;
 import Extinction.map.Resources.GenerationContext;
 import mindustry.type.Planet;
 import mindustry.world.Block;
@@ -11,6 +12,7 @@ public abstract class PlanetConfig {
 
     public abstract Block getFloor();
     public abstract Block getWall();
+    public abstract HexLayoutKind getHexLayout();
     public abstract void generateResources(GenerationContext context);
 
     public abstract Planet getPlanet();

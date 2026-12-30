@@ -1,6 +1,8 @@
 // The hexes of a round and who owns them; the grid's measures and its distance math.
 package Extinction.round;
 
+import Extinction.Config;
+import Extinction.map.Layout;
 import Extinction.round.Hexes.HexSlot;
 
 import mindustry.Vars;
@@ -19,24 +21,18 @@ import java.util.Map;
 import java.util.Set;
 
 public final class Hexes {
-
-    // The grid's measures, from the editor reference map. Generation and the round must agree on them: if the
-    // grid changes, it changes here and nowhere else.
-
-    /** Columns in the short (even) rows. */
-    public static final int SHORT_ROW_COLS = 7;
-
-    /** Columns in the long (odd) rows. */
-    public static final int LONG_ROW_COLS = 8;
-
-    /** Number of hex rows. */
-    public static final int ROWS = 9;
-
     /**
      * Radius of one playable hex circle, in tiles. Terrain carves this circle,
      * ore placement is bounded by it, and Extinction converts it to space.
      */
-    public static final int HEX_RADIUS = 39;
+    public static final int HEX_RADIUS = Config.planet.getHexLayout().hexSize;
+    public static final int HEX_ZONE_RADIUS =
+            Config.planet.getHexLayout() == HexLayoutKind.Compact
+                    ? HEX_RADIUS
+                    : (int) Math.ceil(
+                            (Layout.DIAGONAL_DX * Layout.DIAGONAL_DX + Layout.DIAGONAL_DY * Layout.DIAGONAL_DY)
+                                    / (2.0 * Layout.DIAGONAL_DY)
+                    );
 
     /**
      * Extinction converts each collapsed logical hex circle into space without
@@ -340,18 +336,35 @@ public final class Hexes {
             this.protectedSides = protectedSides;
         }
     }
+
+
+    // TODO: rewrite. this should be an abstract class generating walls itself instead
+    public enum HexLayoutKind {
+        Compact(7, 9, 39, 0, 0),
+        Circles(3, 5, 60, 35, 4);
+
+        public final int shortRowCols;
+        public final int rows;
+        public final int hexSize;
+        public final int ringRadius;
+        public final int ringThickness;
+
+        HexLayoutKind(int shortRowCols, int rows, int hexSize, int ringRadius, int ringThickness) {
+            this.shortRowCols = shortRowCols;
+            this.rows = rows;
+            this.hexSize = hexSize;
+            this.ringRadius = ringRadius;
+            this.ringThickness = ringThickness;
+        }
+    }
 }
 
 // The grid's distance math over HexSlots: tile distance, grid distance (BFS on the obstacle-free odd-row
 // offset grid), adjacency and the nearest slot. No state: every method depends only on its arguments and
 // the measures of Hexes.
 final class HexGeometry {
-
-    private static final int SHORT_ROW_COLS = Hexes.SHORT_ROW_COLS;
-    private static final int LONG_ROW_COLS = Hexes.LONG_ROW_COLS;
-    private static final int ROWS = Hexes.ROWS;
-    private static final int CENTER_ROW = ROWS / 2;
-    private static final int CENTER_COL = SHORT_ROW_COLS / 2;
+    private static final int CENTER_ROW = Config.planet.getHexLayout().rows / 2;
+    private static final int CENTER_COL = Config.planet.getHexLayout().shortRowCols / 2;
 
     private HexGeometry() {
     }
@@ -488,13 +501,13 @@ final class HexGeometry {
 
     private static boolean validGridPos(GridPos position) {
         return position.row >= 0
-                && position.row < ROWS
+                && position.row < Config.planet.getHexLayout().rows
                 && position.col >= 0
                 && position.col < colsForRow(position.row);
     }
 
     private static int colsForRow(int row) {
-        return row % 2 == 0 ? SHORT_ROW_COLS : LONG_ROW_COLS;
+        return row % 2 == 0 ? Config.planet.getHexLayout().shortRowCols : Config.planet.getHexLayout().shortRowCols + 1;
     }
 
     private record GridPos(int col, int row) {

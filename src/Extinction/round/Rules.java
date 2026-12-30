@@ -75,6 +75,9 @@ public final class Rules {
         Vars.state.rules.unitBuildSpeedMultiplier = 1.0f;
         Vars.state.rules.cleanupDeadTeams = false;
 
+        // adjust no build zones
+        Vars.state.rules.enemyCoreBuildRadius = Hexes.HEX_ZONE_RADIUS * Vars.tilesize;
+
         // Neoplastic ships with no unit cap and a player can roll its id; see docs/GAMEPLAY.md, Teams.
         Team.neoplastic.ignoreUnitCap = false;
 

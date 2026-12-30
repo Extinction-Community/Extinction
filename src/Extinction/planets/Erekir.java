@@ -4,6 +4,7 @@ import Extinction.map.Ores;
 import Extinction.map.Vents;
 import Extinction.map.Resources.GenerationContext;
 import Extinction.map.Resources.NoisePreset;
+import Extinction.round.Hexes.HexLayoutKind;
 import mindustry.content.Blocks;
 import mindustry.content.Items;
 import mindustry.content.Planets;
@@ -14,6 +15,7 @@ import mindustry.world.blocks.storage.CoreBlock.CoreBuild;
 public final class Erekir extends PlanetConfig {
     @Override public Block getFloor() { return Blocks.crystallineStone; }
     @Override public Block getWall() { return Blocks.duneWall; }
+    @Override public HexLayoutKind getHexLayout() { return HexLayoutKind.Circles; }
     @Override public void generateResources(GenerationContext context) {
         Ores.generateOres(context, new NoisePreset[]{
                 Ores.orePreset(this.getWall(), 542, 17f, 0.83f, 1f, 0.11f, 100.0f),

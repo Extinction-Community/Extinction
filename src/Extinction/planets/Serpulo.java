@@ -4,6 +4,7 @@ import Extinction.map.Ores;
 import Extinction.map.Resources.GenerationContext;
 import Extinction.map.Resources.NoisePreset;
 import Extinction.Config;
+import Extinction.round.Hexes.HexLayoutKind;
 import Extinction.map.Liquids;
 import mindustry.content.Blocks;
 import mindustry.content.Items;
@@ -30,6 +31,7 @@ public final class Serpulo extends PlanetConfig {
 
     @Override public Block getFloor() { return Blocks.darksand; }
     @Override public Block getWall() { return Blocks.dirtWall; }
+    @Override public HexLayoutKind getHexLayout() { return HexLayoutKind.Compact; }
     @Override public void generateResources(GenerationContext context) {
         // TODO: waiting for vinnys permission to turn these into ores
         Liquids.generateWaterPatches(
