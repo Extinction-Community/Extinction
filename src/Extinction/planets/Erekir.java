@@ -34,7 +34,7 @@ public final class Erekir extends PlanetConfig {
                 Ores.orePreset(Blocks.wallOreGraphite, 312, 35f, 0.65f, 5f, 0.6f, 100.0f),
                 Ores.orePreset(Blocks.wallOreBeryllium, 601, 45f, 0.63f, 3.5f, 0.6f, 100.0f),
         });
-        Vents.generateVents(context, 6, 7, Blocks.crystallineVent);
+        Vents.generateVents(context, 4, 5, Blocks.crystallineVent);
     }
 
     @Override public Planet getPlanet() { return Planets.erekir; }
