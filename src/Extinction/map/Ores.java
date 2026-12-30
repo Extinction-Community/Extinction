@@ -128,6 +128,7 @@ public final class Ores {
                 // floor ores
                 if (
                     preset.block() instanceof OreBlock ore && !ore.wallOre
+                    && tile.block().isAir()
                     && canCarryOreOverlay(tile)
                     && insideOreMask(x, y, centers)
                 ) {
