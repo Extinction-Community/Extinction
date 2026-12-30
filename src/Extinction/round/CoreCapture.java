@@ -40,7 +40,7 @@ public final class CoreCapture {
 
     // The capture wipe follows the core's range: every synthetic building whose center is within 40 tiles of
     // the destroyed core goes, the overlap with a neighbouring hex included. Core range, not build range.
-    private static final int CAPTURE_CLEAR_RADIUS = 40;
+    private static final int CAPTURE_CLEAR_RADIUS = Config.planet.getHexLayout().hexSize + 1;
     private static final int CAPTURE_CLEAR_RADIUS_SQUARED =
             CAPTURE_CLEAR_RADIUS * CAPTURE_CLEAR_RADIUS;
 
