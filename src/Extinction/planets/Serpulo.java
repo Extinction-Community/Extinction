@@ -5,7 +5,6 @@ import Extinction.map.Resources.GenerationContext;
 import Extinction.map.Resources.NoisePreset;
 import Extinction.Config;
 import Extinction.round.Hexes.HexLayoutKind;
-import Extinction.map.Liquids;
 import mindustry.content.Blocks;
 import mindustry.content.Items;
 import mindustry.content.Planets;
