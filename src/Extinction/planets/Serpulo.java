@@ -33,13 +33,9 @@ public final class Serpulo extends PlanetConfig {
     @Override public Block getWall() { return Blocks.dirtWall; }
     @Override public HexLayoutKind getHexLayout() { return HexLayoutKind.Compact; }
     @Override public void generateResources(GenerationContext context) {
-        // TODO: waiting for vinnys permission to turn these into ores
-        Liquids.generateWaterPatches(
-                context,
-                Config.waterSettings
-        );
-        Liquids.generateTarPatches(context);
         Ores.generateOres(context, new NoisePreset[]{
+            new NoisePreset(Blocks.darksandWater, 701, 24.0f, 0.885f, 2f, 0.38f, 0.10f, 5.0f, 115.0f, 0.032f),
+            new NoisePreset(Blocks.tar, 809, 21.0f, 0.935f, 2f, 0.35f, -0.08f, 4.5f, 105.0f, 0.024f),
             Ores.orePreset(Blocks.oreCopper, 101, 29.94f, 0.82f, 3.10f, 0.13f, 125.0f),
             Ores.orePreset(Blocks.oreLead, 211, 27.44f, 0.83f, 3.10f, 0.16f, 120.0f),
             Ores.orePreset(Blocks.oreCoal, 307, 24.95f, 0.83f, 1.71f, 0.20f, 110.0f),

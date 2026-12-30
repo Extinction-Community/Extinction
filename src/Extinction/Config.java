@@ -74,7 +74,7 @@ public final class Config {
     public static int extinctionTerrainChangesPerTick = 120;
 
     // Planet
-    public static PlanetConfig planet = new Erekir();
+    public static PlanetConfig planet = new Serpulo();
 
     public record WaterSettings(
             double patchAttemptsPerHex,
