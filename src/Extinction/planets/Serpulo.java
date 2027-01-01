@@ -38,12 +38,12 @@ public final class Serpulo extends PlanetConfig {
         Ores.generateOres(context, new NoisePreset[]{
             new NoisePreset(Blocks.darksandWater, 701, 24.0f, 0.885f, 2f, 0.38f, 0.10f, 5.0f, 115.0f, 0.032f),
             new NoisePreset(Blocks.tar, 809, 21.0f, 0.935f, 2f, 0.35f, -0.08f, 4.5f, 105.0f, 0.024f),
-            Ores.orePreset(Blocks.oreCopper, 101, 29.94f, 0.82f, 3.10f, 0.13f, 125.0f),
-            Ores.orePreset(Blocks.oreLead, 211, 27.44f, 0.83f, 3.10f, 0.16f, 120.0f),
-            Ores.orePreset(Blocks.oreCoal, 307, 24.95f, 0.83f, 1.71f, 0.20f, 110.0f),
-            Ores.orePreset(Blocks.oreTitanium, 401, 27.44f, 0.86f, 1.98f, 0.12f, 105.0f),
-            Ores.orePreset(Blocks.oreThorium, 503, 29.94f, 0.88f, 2.20f, 0.14f, 105.0f),
-            Ores.orePreset(Blocks.oreScrap, 353, 24.95f, 0.83f, 2.34f, 0.17f, 110.0f)
+            Ores.orePreset(Blocks.oreCopper, 101, 22.5f, 0.78f, 3.10f, 0.23f, 125.0f),
+            Ores.orePreset(Blocks.oreLead, 211, 27.44f, 0.78f, 3.10f, 0.23f, 120.0f),
+            Ores.orePreset(Blocks.oreCoal, 307, 22.0f, 0.79f, 1.71f, 0.25f, 110.0f),
+            Ores.orePreset(Blocks.oreTitanium, 401, 24.94f, 0.83f, 1.98f, 0.22f, 105.0f),
+            Ores.orePreset(Blocks.oreThorium, 503, 27.44f, 0.86f, 2.20f, 0.14f, 105.0f),
+            Ores.orePreset(Blocks.oreScrap, 353, 0.0001f, 1.0f, 0.0001f, 0.0f, 110.0f)
         });
     }
 
