@@ -345,7 +345,7 @@ public final class Hexes {
     // TODO: rewrite. this should be an abstract class generating walls itself instead
     public enum HexLayoutKind {
         Compact(7, 9, 39, 0, 0, 74, 37, 64),
-        Circles(3, 5, 60, 35, 4, 120, 60, 104);
+        Circles(5, 6, 60, 35, 4, 120, 60, 104);
 
         public final int shortRowCols;
         public final int rows;
