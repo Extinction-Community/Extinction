@@ -76,11 +76,10 @@ public final class MapGenerator {
 
         applyTerrainToWorld(walls);
 
-        Resources.Summary resourceSummary =
-                Resources.generate(
-                        seed,
-                        resourceCenters(centers, layout.normalCells)
-                );
+        Resources.generate(
+                seed,
+                resourceCenters(centers, layout.normalCells)
+        );
 
         placeFallenCores(centers, layout.normalCells);
         recomputeStaticDarkness();
@@ -98,8 +97,7 @@ public final class MapGenerator {
                 layout.filledHexSlots(centers, layout.filledCells),
                 layout.normalCells.size(),
                 layout.filledCells.size(),
-                layout.repairedConnectivityEdges.size(),
-                resourceSummary
+                layout.repairedConnectivityEdges.size()
         );
     }
 
@@ -155,11 +153,6 @@ public final class MapGenerator {
         );
 
         Log.info(
-                "[EvictMapGenerator] resources: @",
-                Resources.presetDescription()
-        );
-
-        Log.info(
                 "[EvictMapGenerator] edge weights: @",
                 Config.compactWallSettings()
         );
@@ -170,8 +163,7 @@ public final class MapGenerator {
             List<HexSlot> filledSlots,
             int normalHexes,
             int filledHexes,
-            int repairedConnectivityEdges,
-            Resources.Summary resources
+            int repairedConnectivityEdges
     ) {
     }
 

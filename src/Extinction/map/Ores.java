@@ -9,6 +9,7 @@ import Extinction.map.Resources.HexCenter;
 import Extinction.map.Resources.NoisePreset;
 import Extinction.map.Resources.TilePoint;
 import Extinction.round.Hexes;
+import arc.util.Log;
 import mindustry.Vars;
 import mindustry.content.Blocks;
 import mindustry.world.Block;
@@ -109,6 +110,8 @@ public final class Ores {
             List<HexCenter> centers,
             NoisePreset preset
     ) {
+        Log.info("[EvictMapGenerator] Generating @: falloff=@ octaves=@ scale=@ treshold=@", preset.block(), preset.falloff(), preset.octaves(), preset.scale(), preset.threshold());
+
         int width = Vars.world.width();
         int height = Vars.world.height();
 

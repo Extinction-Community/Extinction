@@ -30,7 +30,7 @@ public final class Resources {
     private Resources() {
     }
 
-    static Summary generate(
+    static void generate(
             long mapSeed,
             List<HexCenter> centers
     ) {
@@ -39,17 +39,6 @@ public final class Resources {
         CorrectionCounter corrections = new CorrectionCounter();
         GenerationContext context = new GenerationContext(seed, random, corrections, centers);
         Config.planet.generateResources(context);
-        return summarizeWorld(corrections);
-    }
-
-    static String presetDescription() {
-        // TODO: bring back ore logging
-        return "persistent editor-style ores: "
-                + ""
-                + " + water patches: "
-                + Config.compactWaterSettings()
-                + " + bounded oil patches with 10% rare large patches"
-                + " + tiny ore-only per-hex fairness repairs";
     }
 
     // ---------------------------------------------------------------------
@@ -191,99 +180,7 @@ public final class Resources {
         return deltaX * deltaX + deltaY * deltaY;
     }
 
-    // ---------------------------------------------------------------------
-    // Reporting
-    // ---------------------------------------------------------------------
-
-    private static Summary summarizeWorld(CorrectionCounter corrections) {
-        int waterTiles = 0;
-        int tarTiles = 0;
-        int copperTiles = 0;
-        int leadTiles = 0;
-        int coalTiles = 0;
-        int scrapTiles = 0;
-        int titaniumTiles = 0;
-        int thoriumTiles = 0;
-
-        int width = Vars.world.width();
-        int height = Vars.world.height();
-
-        for (int y = 0; y < height; y++) {
-            for (int x = 0; x < width; x++) {
-                Tile tile = Vars.world.tile(x, y);
-
-                if (tile == null) {
-                    continue;
-                }
-
-                if (tile.floor() == Blocks.darksandWater) {
-                    waterTiles++;
-                } else if (tile.floor() == Blocks.tar) {
-                    tarTiles++;
-                }
-
-                Block overlay = tile.overlay();
-
-                if (overlay == Blocks.oreCopper) {
-                    copperTiles++;
-                } else if (overlay == Blocks.oreLead) {
-                    leadTiles++;
-                } else if (overlay == Blocks.oreCoal) {
-                    coalTiles++;
-                } else if (overlay == Blocks.oreScrap) {
-                    scrapTiles++;
-                } else if (overlay == Blocks.oreTitanium) {
-                    titaniumTiles++;
-                } else if (overlay == Blocks.oreThorium) {
-                    thoriumTiles++;
-                }
-            }
-        }
-
-        return new Summary(
-                waterTiles,
-                tarTiles,
-                copperTiles,
-                leadTiles,
-                coalTiles,
-                scrapTiles,
-                titaniumTiles,
-                thoriumTiles,
-                corrections.waterGeneratedPatches,
-                corrections.tarGeneratedPatches,
-                corrections.oreFallbackRepairs
-        );
-    }
-
     record HexCenter(int x, int y) {
-    }
-
-    public record Summary(
-            int waterTiles,
-            int tarTiles,
-            int copperTiles,
-            int leadTiles,
-            int coalTiles,
-            int scrapTiles,
-            int titaniumTiles,
-            int thoriumTiles,
-            int waterGeneratedPatches,
-            int tarGeneratedPatches,
-            int oreFallbackRepairs
-    ) {
-        public String compact() {
-            return "water=" + waterTiles
-                    + ", tar=" + tarTiles
-                    + ", copper=" + copperTiles
-                    + ", lead=" + leadTiles
-                    + ", coal=" + coalTiles
-                    + ", scrap=" + scrapTiles
-                    + ", titanium=" + titaniumTiles
-                    + ", thorium=" + thoriumTiles
-                    + ", waterPatches=" + waterGeneratedPatches
-                    + ", tarPatches=" + tarGeneratedPatches
-                    + ", oreFallbackRepairs=" + oreFallbackRepairs;
-        }
     }
 
     public record NoisePreset(

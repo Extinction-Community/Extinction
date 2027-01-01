@@ -650,7 +650,6 @@ public class ExtinctionPlugin extends Plugin {
                 round.filledHexes(),
                 round.normalHexes(),
                 round.repairedConnectivityEdges(),
-                round.resources().compact(),
                 teams.compactStatus());
     }
 
