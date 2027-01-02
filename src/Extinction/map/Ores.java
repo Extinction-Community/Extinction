@@ -40,7 +40,7 @@ public final class Ores {
     private static final int GUARANTEE_ORE_RADIUS_SQUARED =
             GUARANTEE_ORE_RADIUS * GUARANTEE_ORE_RADIUS;
 
-    private static final int ORE_CORE_SAFE_RADIUS = 4;
+    private static final int ORE_CORE_SAFE_RADIUS = 6;
     private static final int ORE_CORE_SAFE_RADIUS_SQUARED =
             ORE_CORE_SAFE_RADIUS * ORE_CORE_SAFE_RADIUS;
 
