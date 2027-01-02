@@ -44,7 +44,8 @@ public final class BannedWords {
     // Never a slur and never one plus nothing: allowing 'nigger' allows 'xxniggerxx'.
     public static final List<String> ALLOWED = List.of(
             "негромк",
-            "негруб"
+            "негруб",
+            "minigame"
     );
 
     private BannedWords() {

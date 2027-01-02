@@ -12,10 +12,12 @@ import arc.util.serialization.Jval;
 import java.net.http.HttpClient;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BiConsumer;
 import java.util.function.BinaryOperator;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -30,12 +32,33 @@ public final class DiscordCommands {
     private static final String COMMAND_BAN = "ban";
     private static final String COMMAND_UNBAN = "unban";
     private static final String COMMAND_FREE = "free";
+    private static final String COMMAND_FLAG = "flag";
     private static final String COMMAND_MUTE = "mute";
     private static final String COMMAND_UNMUTE = "unmute";
     private static final String COMMAND_APPROVE = "approve";
+    private static final String COMMAND_HELP = "help";
+    private static final String COMMAND_SEARCH = "search";
+    private static final String COMMAND_INFO = "info";
 
-    // What /ban runs: the target, who asked, and why - the reason is required.
-    public interface BanAction {
+    // Their answers are built as Discord markdown, every name in them made safe on its own: they go out as built.
+    private static final Set<String> MARKDOWN_ANSWERS = Set.of(COMMAND_HELP, COMMAND_SEARCH, COMMAND_INFO);
+
+    // /help's answer.
+    private static final String HELP = String.join("\n",
+            "## Commands",
+            "- help",
+            "- search",
+            "- info",
+            "- flag",
+            "- free",
+            "- mute",
+            "- unmute",
+            "- ban",
+            "- unban",
+            "- approve");
+
+    // What /ban, /flag and /mute run: the target, who asked, and why. Only /ban's reason is required.
+    public interface ReasonedAction {
         String apply(String target, String actor, String reason);
     }
 
@@ -44,6 +67,7 @@ public final class DiscordCommands {
             String id,
             String token,
             String guildId,
+            String channelId,
             String command,
             String argument,
             String reason,
@@ -58,12 +82,15 @@ public final class DiscordCommands {
         // Discord's ADMINISTRATOR permission bit.
         private static final long ADMINISTRATOR = 1L << 3;
 
-        // The option every command takes, and the one /ban takes on top.
+        // The option of every command about one account or address, and the one /ban, /flag and /mute take on top.
         private static final String ARGUMENT = "target";
         private static final String REASON = "reason";
 
         // /approve's only option, in place of the target.
         private static final String CODE = "code";
+
+        // /search's only option, in place of the target.
+        private static final String NAME = "name";
 
         // Shown when Discord sends no usable name for the member.
         private static final String UNKNOWN_ACTOR = "someone on Discord";
@@ -97,10 +124,15 @@ public final class DiscordCommands {
                 argument = option(data, CODE);
             }
 
+            if (argument.isEmpty()) {
+                argument = option(data, NAME);
+            }
+
             return new Interaction(
                     id,
                     token,
                     payload.getString("guild_id", ""),
+                    payload.getString("channel_id", ""),
                     command,
                     argument,
                     option(data, REASON),
@@ -174,11 +206,16 @@ public final class DiscordCommands {
     }
 
     // (target, actor[, reason]) - the reply line. Run on the main thread.
-    private final BanAction ban;
+    private final ReasonedAction ban;
     private final BinaryOperator<String> unban;
     private final BinaryOperator<String> free;
-    private final BinaryOperator<String> mute;
+    private final ReasonedAction flag;
+    private final ReasonedAction mute;
     private final BinaryOperator<String> unmute;
+
+    // (argument, where the finished message goes) - /search and /info. Called on the main thread.
+    private final BiConsumer<String, Consumer<String>> search;
+    private final BiConsumer<String, Consumer<String>> info;
 
     // Separate clients: the gateway holds one connection open for good, and a REST call must never queue behind it.
     private final HttpClient socketClient = DiscordWebhook.newClient();
@@ -200,17 +237,23 @@ public final class DiscordCommands {
     private volatile String lastRegistration = "";
 
     public DiscordCommands(
-            BanAction ban,
+            ReasonedAction ban,
             BinaryOperator<String> unban,
             BinaryOperator<String> free,
-            BinaryOperator<String> mute,
-            BinaryOperator<String> unmute
+            ReasonedAction flag,
+            ReasonedAction mute,
+            BinaryOperator<String> unmute,
+            BiConsumer<String, Consumer<String>> search,
+            BiConsumer<String, Consumer<String>> info
     ) {
         this.ban = ban;
         this.unban = unban;
         this.free = free;
+        this.flag = flag;
         this.mute = mute;
         this.unmute = unmute;
+        this.search = search;
+        this.info = info;
     }
 
     // Hub-only: reads the token even when nothing is wired yet, so the checklist never calls a present token missing.
@@ -273,7 +316,7 @@ public final class DiscordCommands {
         lastRegistration = error;
 
         if (error.isBlank()) {
-            lines.add("/ban, /unban, /free, /mute, /unmute and /approve registered. They are usable in Discord now.");
+            lines.add("/ban, /unban, /free, /flag, /mute, /unmute, /help, /search, /info and /approve registered. They are usable in Discord now.");
         } else {
             lines.add("The commands could not be registered: " + error);
             return;
@@ -378,7 +421,7 @@ public final class DiscordCommands {
                 if (role.id().equals(wanted)
                         || role.name().equalsIgnoreCase(wanted)) {
                     lines.add("Only " + role.name()
-                            + " may use /ban, /unban, /free, /mute and /unmute from now on.");
+                            + " may use /ban, /unban, /free, /flag, /mute, /unmute, /help, /search and /info from now on.");
                     return role.id();
                 }
             }
@@ -444,6 +487,8 @@ public final class DiscordCommands {
                 + "permission may use the commands"
                 : role));
 
+        lines.add("answer channel: " + answerChannel());
+
         lines.add("connection: " + connectionState());
 
         lines.add("commands registered: " + (lastRegistration.isBlank()
@@ -451,6 +496,21 @@ public final class DiscordCommands {
                 : "FAILED - " + lastRegistration));
 
         return lines;
+    }
+
+    // Where the commands answer: only in the ban log's channel once it is known, privately anywhere until then.
+    private static String answerChannel() {
+        String channel = Config.discordBanLogChannel;
+
+        if (!channel.isBlank()) {
+            return channel + " (the ban log's) - answers are public there; anywhere else reads 'Wrong channel.'";
+        }
+
+        if (Config.discordBanLogWebhookUrl.isBlank()) {
+            return "any - no ban log is set, so answers stay private to the caller";
+        }
+
+        return "any - the ban log's channel is not known yet ('banlog test' teaches it), so answers stay private to the caller";
     }
 
     private String connectionState() {
@@ -517,7 +577,7 @@ public final class DiscordCommands {
         lastRegistration = error;
 
         if (error.isBlank()) {
-            PluginLog.info("Discord commands /ban, /unban, /free, /mute, /unmute and /approve registered.");
+            PluginLog.info("Discord commands /ban, /unban, /free, /flag, /mute, /unmute, /help, /search, /info and /approve registered.");
         } else {
             PluginLog.err("Discord commands could not be registered: @", error);
         }
@@ -534,10 +594,29 @@ public final class DiscordCommands {
         worker.execute(() -> run(interaction));
     }
 
+    // Channel, permission, /approve's own permission: all three before the acknowledgement, which fixes who sees the
+    // answer. Every refusal is acknowledged for the caller alone.
     private void run(Interaction interaction) {
-        api.acknowledge(interaction.id(), interaction.token());
+        // The rule is on once the ban log's channel is known; until then the commands answer privately in any channel.
+        String channel = Config.discordBanLogChannel;
+        boolean ruleOn = !channel.isBlank();
+
+        if (ruleOn && !channel.equals(interaction.channelId())) {
+            api.acknowledge(interaction.id(), interaction.token(), true);
+
+            PluginLog.info(
+                    "Discord: @ used /@ outside the ban log's channel.",
+                    interaction.actor(),
+                    interaction.command()
+            );
+
+            answer(interaction, "Wrong channel.");
+            return;
+        }
 
         if (!allowed(interaction)) {
+            api.acknowledge(interaction.id(), interaction.token(), true);
+
             PluginLog.info(
                     "Discord: @ tried to use /@ without permission.",
                     interaction.actor(),
@@ -549,6 +628,8 @@ public final class DiscordCommands {
         }
 
         if (COMMAND_APPROVE.equals(interaction.command()) && !mayApprove(interaction)) {
+            api.acknowledge(interaction.id(), interaction.token(), true);
+
             PluginLog.info(
                     "Discord: @ tried to use /approve without Discord's Administrator permission.",
                     interaction.actor()
@@ -558,6 +639,9 @@ public final class DiscordCommands {
             return;
         }
 
+        // Public in the ban log's channel; private while no channel is known.
+        api.acknowledge(interaction.id(), interaction.token(), !ruleOn);
+
         String target = interaction.argument().trim();
         String reason = interaction.reason().trim();
         String actor = interaction.actor() + " (Discord)";
@@ -566,13 +650,21 @@ public final class DiscordCommands {
             case COMMAND_BAN -> onMainThread(() -> ban.apply(target, actor, reason));
             case COMMAND_UNBAN -> onMainThread(() -> unban.apply(target, actor));
             case COMMAND_FREE -> onMainThread(() -> free.apply(target, actor));
-            case COMMAND_MUTE -> onMainThread(() -> mute.apply(target, actor));
+            case COMMAND_FLAG -> onMainThread(() -> flag.apply(target, actor, reason));
+            case COMMAND_MUTE -> onMainThread(() -> mute.apply(target, actor, reason));
             case COMMAND_UNMUTE -> onMainThread(() -> unmute.apply(target, actor));
             case COMMAND_APPROVE -> onMainThread(() -> MatchAdmins.approve(target, actor));
+            case COMMAND_HELP -> HELP;
+            case COMMAND_SEARCH -> awaitAnswer(answer -> search.accept(target, answer));
+            case COMMAND_INFO -> awaitAnswer(answer -> info.accept(target, answer));
             default -> "That command is not handled by this server.";
         };
 
-        answer(interaction, reply);
+        if (MARKDOWN_ANSWERS.contains(interaction.command())) {
+            api.reply(interaction.token(), reply);
+        } else {
+            answer(interaction, reply);
+        }
     }
 
     // /approve hands out admin rights, so the moderator role is not enough for it: Discord's Administrator permission only.
@@ -581,8 +673,9 @@ public final class DiscordCommands {
     }
 
     // Escaped, not trusted: the reply carries a player's name, and a stray ** would bold the rest of the line.
+    // A masked link is broken the way the ban log breaks it: in the channel everyone would see it.
     private void answer(Interaction interaction, String reply) {
-        api.reply(interaction.token(), DiscordFormat.escapeMarkdown(reply));
+        api.reply(interaction.token(), DiscordFormat.escapeMarkdown(reply).replace("](", "]\\("));
     }
 
     // The configured Discord server, and its role - or Discord's Administrator permission when no role is set.
@@ -609,6 +702,26 @@ public final class DiscordCommands {
         Core.app.post(() -> {
             try {
                 result.complete(action.get());
+            } catch (Throwable error) {
+                PluginLog.err("Discord command failed: @", error.toString());
+                result.complete("That did not work; check the server console.");
+            }
+        });
+
+        try {
+            return result.get(MAIN_THREAD_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        } catch (Exception exception) {
+            return "The server did not answer in time; check the console.";
+        }
+    }
+
+    // Starts a lookup on the game loop and waits for the answer it hands in later: the player database answers by callback.
+    private String awaitAnswer(Consumer<Consumer<String>> lookup) {
+        CompletableFuture<String> result = new CompletableFuture<>();
+
+        Core.app.post(() -> {
+            try {
+                lookup.accept(result::complete);
             } catch (Throwable error) {
                 PluginLog.err("Discord command failed: @", error.toString());
                 result.complete("That did not work; check the server console.");

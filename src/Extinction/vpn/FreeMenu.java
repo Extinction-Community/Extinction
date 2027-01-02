@@ -142,7 +142,7 @@ public final class FreeMenu {
                 "Free [white]" + Strings.stripColors(entry.name()) + "[]?\n\n"
                         + "[lightgray]Locked because: " + entry.reason() + "\n"
                         + "From: " + entry.ip() + "\n\n"
-                        + "A freed account is verified and never locked again.[]",
+                        + "A freed account is verified: the VPN check never locks it again.[]",
                 new String[][]{{"[green]Free", "Cancel"}}
         );
     }

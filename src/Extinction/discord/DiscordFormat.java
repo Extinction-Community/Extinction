@@ -5,8 +5,8 @@ import arc.util.Strings;
 
 import Extinction.shared.MessageIdFilter;
 
-// Everything a player chose or typed goes through playerName or playerText: put in raw, a name breaks the
-// layout or fakes formatting. Mentions are not filtered here: the payload's allowed_mentions switches them
+// Everything a player chose or typed goes through playerName, playerText or codeSpan: put in raw, a name breaks
+// the layout or fakes formatting. Mentions are not filtered here: the payload's allowed_mentions switches them
 // off (see DiscordStatus), which no clever name gets past.
 public final class DiscordFormat {
 
@@ -15,6 +15,12 @@ public final class DiscordFormat {
 
     /** Longest quoted line of chat rendered before it is cut short. */
     private static final int MAX_TEXT_LENGTH = 300;
+
+    // Longest name inside a code span: any Mindustry name, and a Discord name with " (Discord)" behind it.
+    private static final int MAX_CODE_SPAN_LENGTH = 48;
+
+    // Discord's hard limit on one message.
+    public static final int MAX_MESSAGE = 2000;
 
     /** Characters Discord reads as markdown, escaped with a backslash. */
     private static final String MARKDOWN_SPECIALS = "\\*_~`|";
@@ -39,10 +45,22 @@ public final class DiscordFormat {
         return cleaned.isEmpty() ? "(empty)" : cleaned;
     }
 
+    // A name inside a code span. Nothing is markdown in there, so nothing is escaped; only a backtick could end the span.
+    public static String codeSpan(String raw) {
+        String cleaned = clean(raw, MAX_CODE_SPAN_LENGTH).replace('`', '\'');
+
+        return "`" + (cleaned.isEmpty() ? "(unnamed)" : cleaned) + "`";
+    }
+
     // Colour tags out, control characters out, whitespace collapsed, a client's message id out, cut to length,
     // escaped last. The cut comes before the escaping: after it, it could land between a backslash and the
     // character it escapes, and the backslash would escape whatever followed instead.
     private static String sanitize(String raw, int maxLength) {
+        return escapeMarkdown(clean(raw, maxLength));
+    }
+
+    // Everything sanitize does before it escapes.
+    private static String clean(String raw, int maxLength) {
         if (raw == null) {
             return "";
         }
@@ -60,7 +78,7 @@ public final class DiscordFormat {
             cleaned = cleaned.substring(0, maxLength) + "…";
         }
 
-        return escapeMarkdown(cleaned);
+        return cleaned;
     }
 
     /**

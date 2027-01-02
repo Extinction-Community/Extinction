@@ -61,7 +61,7 @@ public final class PlayerModerationInfoTest {
         data.findPlayerInfoByUuid(TARGET_UUID, info -> stored[0] = info);
         callback().run();
         require(stored[0] != null, "fixture stored player exists");
-        Mutes mutes = new Mutes(true, data, null, Path.of("config"));
+        Mutes mutes = new Mutes(true, data, null, null, Path.of("config"));
         mutes.install();
         mutes.mute(TARGET_UUID, "Console");
         WarningList list = new WarningList(true, Path.of("config"));

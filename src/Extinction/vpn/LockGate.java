@@ -15,6 +15,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 // Only new and locked accounts are looked up at all: a first join through a VPN is locked, a locked one back clean is freed.
+// A lock set by hand is neither looked up nor freed here.
 public final class LockGate {
 
     // How long a first join waits for the verdict before it is let in: half a second.
@@ -41,7 +42,7 @@ public final class LockGate {
 
     // The connect packet, before the join is counted: starts the lookup early, for exactly the joins that get one.
     public void prefetch(String uuid, String ip) {
-        if (uuid != null && (lock.isLocked(uuid) || lockable(uuid, 0))) {
+        if (uuid != null && !lock.isLockedByHand(uuid) && (lock.isLocked(uuid) || lockable(uuid, 0))) {
             scan.prefetch(ip);
         }
     }
@@ -58,13 +59,18 @@ public final class LockGate {
             park.accept(player);
             lock.handlePlayerJoin(player);
 
+            // Set by hand: no lookup, no automatic free and no join entry.
+            if (lock.isLockedByHand(uuid)) {
+                return false;
+            }
+
             String lockedName = player.name;
             String lockedIp = player.con == null ? "" : player.con.address;
             int lockedJoins = timesJoined(uuid);
 
             // Back from a clean address? Then the lock has done its job. Otherwise staff see the return.
             scan.handlePlayerJoin(player, verdict -> {
-                if (!lock.isLocked(uuid)) {
+                if (!lock.isLocked(uuid) || lock.isLockedByHand(uuid)) {
                     return true;
                 }
 
@@ -147,6 +153,11 @@ public final class LockGate {
     }
 
     private void release(String uuid) {
+        // Locked by hand during the hold: the timeout must not give a locked player a team and a hex.
+        if (lock.isLocked(uuid)) {
+            return;
+        }
+
         Player player = Groups.player.find(online -> online != null && uuid.equals(online.uuid()));
 
         if (player != null) {

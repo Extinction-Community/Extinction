@@ -15,8 +15,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-// Tab-separated lines: "locked <uuid> <since> <ip> <reason> <name>" / "verified <uuid> <since> <name>".
-// The name comes last because it is the one field that may hold spaces; a UUID ends in "==", so no properties file.
+// Tab-separated lines: "locked <uuid> <since> <ip> <reason> <name> [<by>]" / "verified <uuid> <since> <name>".
+// <by> is set for a lock by hand and comes last, so an older reader still reads a lock. A UUID ends in "==", so no properties file.
 public final class LockList {
 
     // Where the hub keeps it.
@@ -33,17 +33,23 @@ public final class LockList {
     private LockList() {
     }
 
-    // One locked account: who, from where, since when, and why.
+    // One locked account: who, from where, since when, and why. by is who locked it by hand; empty for the gate.
     public record Entry(
             String uuid,
             String name,
             String ip,
             long sinceMillis,
-            String reason
+            String reason,
+            String by
     ) {
+
+        // True for a lock an admin set by hand.
+        public boolean byHand() {
+            return by != null && !by.isBlank();
+        }
     }
 
-    // One freed account: never locked again.
+    // One freed account: the gate never locks it again.
     public record Verified(String uuid, String name, long sinceMillis) {
     }
 
@@ -85,6 +91,12 @@ public final class LockList {
                             clean(entry.reason()),
                             clean(entry.name())
                     ));
+
+                    if (entry.byHand()) {
+                        out.write(SEPARATOR);
+                        out.write(clean(entry.by()));
+                    }
+
                     out.newLine();
                 }
 
@@ -148,7 +160,8 @@ public final class LockList {
                         parts[5],
                         parts[3],
                         parseLong(parts[2]),
-                        parts[4]
+                        parts[4],
+                        parts.length >= 7 ? parts[6] : ""
                 ));
             } else if (parts[0].equals(VERIFIED) && parts.length >= 4) {
                 verified.put(parts[1], new Verified(parts[1], parts[3], parseLong(parts[2])));

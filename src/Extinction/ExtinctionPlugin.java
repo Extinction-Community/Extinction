@@ -10,6 +10,7 @@ import Extinction.bans.WorkerBans;
 import Extinction.discord.BanLog;
 import Extinction.discord.DiscordCommands;
 import Extinction.discord.DiscordStatus;
+import Extinction.discord.PlayerLookup;
 import Extinction.discord.chatlog.ChatLogCapture;
 import Extinction.map.Seeds;
 import Extinction.map.MapGenerator;
@@ -27,6 +28,7 @@ import Extinction.moderation.WordFilter;
 import Extinction.players.HistoryMenu;
 import Extinction.players.Leaderboard;
 import Extinction.players.MatchHistory;
+import Extinction.players.ModerationHistory;
 import Extinction.players.PlayerDb;
 import Extinction.players.Playtime;
 import Extinction.players.StoredPlayers;
@@ -45,6 +47,7 @@ import Extinction.round.Rules;
 import Extinction.round.Teams;
 import Extinction.server.Metrics;
 import Extinction.server.Restart;
+import Extinction.vpn.FlagMenu;
 import Extinction.vpn.FreeMenu;
 import Extinction.vpn.LockGate;
 import Extinction.vpn.PlayerLock;
@@ -77,14 +80,14 @@ public class ExtinctionPlugin extends Plugin {
 
     private final Seeds seeds = new Seeds();
 
-    // What the server remembers about players (config/evict-players.db). PlayerDb
-    // owns the file and its one
-    // writer thread; the four below it queue their jobs there.
+    // What the server remembers about players (config/evict-players.db). PlayerDb owns the file and its one
+    // writer thread; the five below it queue their jobs there.
     private final PlayerDb playerDb = new PlayerDb();
     private final Playtime playtime = new Playtime(playerDb);
     private final StoredPlayers storedPlayers = new StoredPlayers(playerDb, playtime);
     private final Leaderboard leaderboard = new Leaderboard(playerDb, storedPlayers);
     private final MatchHistory matchHistory = new MatchHistory(playerDb, leaderboard);
+    private final ModerationHistory moderationHistory = new ModerationHistory(playerDb);
     private final AdminSync adminSync = new AdminSync();
 
     // The round on the hex map. Each is handed the ones above it; bootstrap()
@@ -165,7 +168,7 @@ public class ExtinctionPlugin extends Plugin {
     // Hub-only ban log; constructed on a worker too, but only the hub starts it.
     private final BanLog banLog = new BanLog();
 
-    private final Mutes mutes = new Mutes(!matchServer, storedPlayers, matchServer ? null : banLog);
+    private final Mutes mutes = new Mutes(!matchServer, storedPlayers, matchServer ? null : banLog, matchServer ? null : moderationHistory);
     private final Warnings warnings = new Warnings(!matchServer, storedPlayers, matchServer ? null : banLog);
     private final PlayerStats playerStats = new PlayerStats(storedPlayers, leaderboard, mutes, warnings);
 
@@ -184,13 +187,18 @@ public class ExtinctionPlugin extends Plugin {
      * The lock itself, both roles: what a locked account cannot do, and who
      * is locked. The hub owns the list and writes it; a worker follows it.
      */
-    private final PlayerLock playerLock = new PlayerLock(
-            !matchServer,
-            () -> Config.banAppealUrl,
-            // A freed player who is online gets their team and hex
-            // the way a fresh join would.
-            teams::releaseLocked,
-            matchServer ? null : banLog::logLock);
+    private final PlayerLock playerLock =
+            new PlayerLock(
+                    !matchServer,
+                    () -> Config.banAppealUrl,
+                    // A player who is online when an admin locks them by
+                    // hand is parked on Fallen, as the gate parks a lock.
+                    teams::assignLocked,
+                    // A freed player who is online gets their team and hex
+                    // the way a fresh join would.
+                    teams::releaseLocked,
+                    matchServer ? null : event -> { banLog.logLock(event); moderationHistory.recordLock(event); }
+            );
 
     /**
      * Hub only: the decision at the door - a first join through a VPN is
@@ -205,6 +213,9 @@ public class ExtinctionPlugin extends Plugin {
     // /free: the in-game way to free a locked account, with /ban's picker UX.
     private final FreeMenu freeMenu = new FreeMenu(playerLock);
 
+    // /flag: the in-game way to lock an account by hand, with /free's picker and confirmation.
+    private final FlagMenu flagMenu = new FlagMenu(playerLock, storedPlayers, !matchServer);
+
     /**
      * What a banned player reads: the ban plus the Discord invite to appeal it.
      * Every ban kick goes through it, on the hub and on a match server, and it
@@ -218,34 +229,44 @@ public class ExtinctionPlugin extends Plugin {
      * the result where the match servers can see it. Hub only: the hub decides
      * who is banned, the workers apply it.
      */
-    private final Bans bans = new Bans(
-            banLog::log,
-            banLog::logImport,
-            // The ban announcement was visible in the hub's chat, so
-            // the chat mirror shows the same line.
-            line -> chatLogReporter.hubLine(
-                    DiscordFormat.playerText(line)),
-            banScreen);
+    private final Bans bans =
+            new Bans(
+                    report -> { banLog.log(report); moderationHistory.recordBan(report); },
+                    banLog::logImport,
+                    // The ban announcement was visible in the hub's chat, so
+                    // the chat mirror shows the same line.
+                    line -> chatLogReporter.hubLine(
+                            DiscordFormat.playerText(line)
+                    ),
+                    banScreen
+            );
 
-    // Hub only: a banned address or account that tries again is written up; a
-    // banned account's new address is banned.
+    // Hub only: a banned address or account that tries again is written up; a banned account's new address is banned.
     private final Evasion evasion = new Evasion(bans, vpnScan, banScreen, banLog::logEvasion);
 
     // Turns a Discord /ban or /unban into an ordinary ban, widened, kicked, synced,
     // announced and logged like any other.
     private final RemoteBan remoteBan = new RemoteBan(bans);
 
+    // Discord's /search and /info: stored players by name, and one account's card with its moderation history.
+    private final PlayerLookup playerLookup = new PlayerLookup(storedPlayers, moderationHistory, warnings, mutes, playerLock);
+
     /**
      * Hub-only Discord slash commands. The hub is the single writer of bans,
      * and one bot answering per match server would be four answers to one
      * command.
      */
-    private final DiscordCommands discordCommands = new DiscordCommands(
-            remoteBan::ban,
-            remoteBan::unban,
-            (target, actor) -> playerLock.free(target.trim(), actor).line(),
-            mutes::mute,
-            mutes::unmute);
+    private final DiscordCommands discordCommands =
+            new DiscordCommands(
+                    remoteBan::ban,
+                    remoteBan::unban,
+                    (target, actor) -> playerLock.free(target.trim(), actor).line(),
+                    (target, actor, reason) -> playerLock.lockByHand(target.trim(), actor, reason).line(),
+                    mutes::mute,
+                    mutes::unmute,
+                    playerLookup::search,
+                    playerLookup::info
+            );
 
     /**
      * Worker only: applies the hub's ban list here and hands a ban made here
@@ -437,6 +458,7 @@ public class ExtinctionPlugin extends Plugin {
             guarded("info leave", () -> playerStats.handlePlayerLeave(event.player));
             guarded("ban leave", () -> banMenu.handlePlayerLeave(event.player));
             guarded("free leave", () -> freeMenu.handlePlayerLeave(event.player));
+            guarded("flag leave", () -> flagMenu.handlePlayerLeave(event.player));
             guarded("duelWorker leave", () -> referee.handlePlayerLeave(event.player));
         });
 
@@ -495,7 +517,8 @@ public class ExtinctionPlugin extends Plugin {
         Events.on(PlayerLeave.class, e -> chatLogCapture.handleLeave(e.player));
 
         Log.info(
-                "[EvictMapGenerator] Loaded. Code revision 1.16.0. Use 'help' for the commands and 'oregen' for the generator settings.");
+                "[EvictMapGenerator] Loaded. Code revision 1.16.1. Use 'help' for the commands and 'oregen' for the generator settings."
+        );
     }
 
     // One account into the ban system, on either role. The hub's Bans widens,
@@ -578,7 +601,7 @@ public class ExtinctionPlugin extends Plugin {
 
     @Override
     public void registerClientCommands(CommandHandler handler) {
-        Admin.register(handler, banMenu, freeMenu, mutes, warnings);
+        Admin.register(handler, banMenu, freeMenu, flagMenu, mutes, warnings);
 
         // No locked account in any /play picker (an invite is a
         // menu, which the lock's command gate cannot refuse).

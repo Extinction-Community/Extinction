@@ -41,6 +41,7 @@ public final class Help {
             "unmute",
             "warn",
             "free",
+            "flag",
             "js"
     );
 

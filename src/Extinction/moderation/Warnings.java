@@ -2,6 +2,7 @@
 package Extinction.moderation;
 
 import Extinction.discord.BanLog;
+import Extinction.players.ModerationHistory;
 import Extinction.players.Players.PlayerNames;
 import Extinction.shared.Dialogs;
 import Extinction.shared.PluginLog;
@@ -35,7 +36,7 @@ public final class Warnings {
     private static final String CONSOLE_REASON = "A moderator didn't like your action.";
     private static final long READING_NANOS = 3_000_000_000L;
     private static final long SYNC_NANOS = 1_000_000_000L;
-    private static final Set<String> MENU_COMMANDS = Set.of("ban", "free", "mute", "unmute", "warn", "play", "p",
+    private static final Set<String> MENU_COMMANDS = Set.of("ban", "free", "flag", "mute", "unmute", "warn", "play", "p",
             "spectate", "s", "history", "h", "info");
     private record Target(String uuid, String name) { }
     private static final class Reading {
@@ -130,6 +131,15 @@ public final class Warnings {
         return list.entries().values().stream().filter(entry -> entry.uuid().equals(uuid))
                 .sorted(Comparator.comparingLong(WarningList.Entry::time).thenComparing(WarningList.Entry::id).reversed())
                 .map(entry -> new Summary(entry.time(), entry.actor(), entry.server(), entry.accepted())).toList();
+    }
+
+    // Every warning of one account as moderation-history entries, reason included: for Discord's /info, which only staff read.
+    public List<ModerationHistory.Entry> historyEntries(String uuid) {
+        if (uuid == null || uuid.isBlank()) return List.of();
+        refresh();
+        return list.entries().values().stream().filter(entry -> entry.uuid().equals(uuid))
+                .map(entry -> new ModerationHistory.Entry(entry.time(), entry.uuid(), entry.name(), ModerationHistory.WARNED,
+                        entry.actor(), entry.reason())).toList();
     }
 
     public void handlePlayerJoin(Player player) {

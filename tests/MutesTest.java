@@ -34,7 +34,7 @@ public final class MutesTest {
         Groups.init();
         Vars.netServer = new NetServer();
         Path config = Path.of("config");
-        Mutes hub = new Mutes(true, null, null, config);
+        Mutes hub = new Mutes(true, null, null, null, config);
         hub.install();
         TestPlayer target = new TestPlayer("AAAAAAAAAAAAAAAAAAAAAA==", "[pink]Target");
         int[] chats = {0}, others = {0};
@@ -74,7 +74,7 @@ public final class MutesTest {
         Menus.menuChoose(admin, firstPicker.menuId, 0);
         require(!hub.isMuted(target.uuid()), "original unmute picker still performs its original action");
         hub.mute(target.uuid(), "Admin");
-        Mutes restartedHub = new Mutes(true, null, null, config);
+        Mutes restartedHub = new Mutes(true, null, null, null, config);
         restartedHub.install();
         require(restartedHub.isMuted(target.uuid()), "mute survives hub restart");
         TestPlayer rejoined = new TestPlayer(target.uuid(), "New name");
@@ -83,13 +83,13 @@ public final class MutesTest {
 
         MuteFiles files = new MuteFiles(config);
         require(files.read().get(target.uuid()).equals("[pink]Target"), "UUID with padding and coloured name round trip");
-        Mutes worker = new Mutes(false, null, null, config);
+        Mutes worker = new Mutes(false, null, null, null, config);
         worker.install();
         worker.unmute(target.uuid(), "Worker admin");
         require(!worker.isMuted(target.uuid()), "worker unmute takes effect locally");
         require(files.read().containsKey(target.uuid()), "worker never writes the durable state");
         require(files.requests().size() == 1 && files.requests().get(0).server().startsWith("port-"), "request identifies worker port");
-        Mutes nextHub = new Mutes(true, null, null, config);
+        Mutes nextHub = new Mutes(true, null, null, null, config);
         nextHub.install();
         require(!nextHub.isMuted(target.uuid()) && files.requests().isEmpty(), "hub restart consumes durable worker request");
         require(files.read().isEmpty(), "hub persisted worker unmute");
@@ -97,13 +97,13 @@ public final class MutesTest {
         worker.mute(target.uuid(), "Worker admin");
         worker.unmute(target.uuid(), "Worker admin");
         require(files.requests().size() == 2, "rapid opposite worker actions are both retained");
-        Mutes finalHub = new Mutes(true, null, null, config);
+        Mutes finalHub = new Mutes(true, null, null, null, config);
         finalHub.install();
         require(!finalHub.isMuted(target.uuid()) && files.requests().isEmpty(), "worker action order preserved");
 
         Path failedConfig = Path.of("blocked-config");
         Files.writeString(failedConfig, "not a directory");
-        Mutes failed = new Mutes(true, null, null, failedConfig);
+        Mutes failed = new Mutes(true, null, null, null, failedConfig);
         require(failed.mute(target.uuid(), "Admin").contains("Could not save") && !failed.isMuted(target.uuid()), "failed save does not claim success");
         require(hub.mute(null, "Admin").contains("required"), "blank UUID handled safely");
         System.out.println("Mute checks passed.");
