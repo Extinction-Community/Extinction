@@ -29,6 +29,9 @@ public final class MapGenerator {
     // Up while refreshWorldIndexes() fires its WorldLoadEvent, so the plugin's listener for that event does not generate again.
     public boolean refreshingWorldIndexes = false;
 
+    public MapGenerator() {
+    }
+
     // One generation onto the loaded world. syncToClients is false inside a world load: the world the server
     // sends already carries the terrain, and the per-tile flood on top of it dropped players with "(error)"
     // at a match's end. True only when the map is regenerated in place ('oregen gen').
@@ -73,13 +76,12 @@ public final class MapGenerator {
 
         applyTerrainToWorld(walls);
 
-        Resources.Summary resourceSummary =
-                Resources.generate(
-                        seed,
-                        resourceCenters(centers, layout.normalCells)
-                );
+        Resources.generate(
+                seed,
+                resourceCenters(centers, layout.normalCells)
+        );
 
-        placeNucleusCores(centers, layout.normalCells);
+        placeFallenCores(centers, layout.normalCells);
         recomputeStaticDarkness();
 
         if (syncToClients) {
@@ -95,8 +97,7 @@ public final class MapGenerator {
                 layout.filledHexSlots(centers, layout.filledCells),
                 layout.normalCells.size(),
                 layout.filledCells.size(),
-                layout.repairedConnectivityEdges.size(),
-                resourceSummary
+                layout.repairedConnectivityEdges.size()
         );
     }
 
@@ -152,11 +153,6 @@ public final class MapGenerator {
         );
 
         Log.info(
-                "[EvictMapGenerator] resources: @",
-                Resources.presetDescription()
-        );
-
-        Log.info(
                 "[EvictMapGenerator] edge weights: @",
                 Config.compactWallSettings()
         );
@@ -167,8 +163,7 @@ public final class MapGenerator {
             List<HexSlot> filledSlots,
             int normalHexes,
             int filledHexes,
-            int repairedConnectivityEdges,
-            Resources.Summary resources
+            int repairedConnectivityEdges
     ) {
     }
 
@@ -179,13 +174,9 @@ public final class MapGenerator {
         for (int y = 0; y < height; y++) {
             for (int x = 0; x < width; x++) {
                 Tile tile = Vars.world.tile(x, y);
-
-                // Clear ores / overlays and make all floors Dark Sand.
-                Tile.setFloor(tile, Blocks.darksand, Blocks.air);
-
-                // Replace every previous editor block too, including the one
-                // temporary shard core used only to make the base map hostable.
-                tile.setBlock(walls[y][x] ? Blocks.dirtWall : Blocks.air);
+                
+                Tile.setFloor(tile, Extinction.Config.planet.getFloor(), Blocks.air);
+                tile.setBlock(walls[y][x] ? Extinction.Config.planet.getWall() : Blocks.air);
             }
         }
     }
@@ -281,7 +272,7 @@ public final class MapGenerator {
         return result;
     }
 
-    private void placeNucleusCores(
+    private void placeFallenCores(
             Map<Cell, Point> centers,
             List<Cell> normalCells
     ) {
@@ -302,7 +293,7 @@ public final class MapGenerator {
             }
 
             CoreMarkerFloor.place(center.x(), center.y());
-            tile.setBlock(Blocks.coreNucleus, Teams.FALLEN_TEAM);
+            tile.setBlock(Extinction.Config.planet.getFallenCore(), Teams.FALLEN_TEAM);
         }
     }
 

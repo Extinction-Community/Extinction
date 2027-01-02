@@ -2,6 +2,7 @@
 package Extinction.round;
 
 import Extinction.shared.PluginLog;
+import Extinction.Config;
 import Extinction.round.Hexes.HexSlot;
 
 import arc.util.Time;
@@ -45,8 +46,8 @@ public final class ExtinctionWave {
     private static final long UNIT_SWEEP_INTERVAL_MILLIS = 1000L;
 
     private static final int HEX_RADIUS_SQUARED = Hexes.HEX_RADIUS * Hexes.HEX_RADIUS;
-    private static final int CENTER_COL = Hexes.SHORT_ROW_COLS / 2;
-    private static final int CENTER_ROW = Hexes.ROWS / 2;
+    private static final int CENTER_COL = Config.planet.getHexLayout().shortRowCols / 2;
+    private static final int CENTER_ROW = Config.planet.getHexLayout().rows / 2;
 
     private final RoundTime roundTime;
     private final Hexes hexes;

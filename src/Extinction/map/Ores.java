@@ -4,23 +4,28 @@ package Extinction.map;
 import Extinction.Config;
 import Extinction.map.Resources.Candidate;
 import Extinction.map.Resources.CorrectionCounter;
+import Extinction.map.Resources.GenerationContext;
 import Extinction.map.Resources.HexCenter;
 import Extinction.map.Resources.NoisePreset;
 import Extinction.map.Resources.TilePoint;
 import Extinction.round.Hexes;
-
+import arc.util.Log;
 import mindustry.Vars;
 import mindustry.content.Blocks;
 import mindustry.world.Block;
 import mindustry.world.Tile;
+import mindustry.world.blocks.environment.Floor;
+import mindustry.world.blocks.environment.OreBlock;
+import mindustry.world.blocks.environment.StaticWall;
 
 import java.util.HashSet;
 import java.util.List;
 import java.util.PriorityQueue;
 import java.util.Random;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 
-final class Ores {
+public final class Ores {
 
     // ---------------------------------------------------------------------
     // Placement masks
@@ -35,7 +40,7 @@ final class Ores {
     private static final int GUARANTEE_ORE_RADIUS_SQUARED =
             GUARANTEE_ORE_RADIUS * GUARANTEE_ORE_RADIUS;
 
-    private static final int ORE_CORE_SAFE_RADIUS = 4;
+    private static final int ORE_CORE_SAFE_RADIUS = 6;
     private static final int ORE_CORE_SAFE_RADIUS_SQUARED =
             ORE_CORE_SAFE_RADIUS * ORE_CORE_SAFE_RADIUS;
 
@@ -43,48 +48,22 @@ final class Ores {
     // Global warped-noise presets
     // ---------------------------------------------------------------------
 
-    /**
-     * Ore settings are loaded from persistent server configuration.
-     * Tilt, coordinate warp and richness modifiers stay disabled for the
-     * editor-style comparison workflow. Water and tar presets remain fixed.
-     */
-    static NoisePreset[] createOrePresets() {
-        Config.OreSettings copper =
-                Config.ore(Config.OreKind.COPPER);
-        Config.OreSettings lead =
-                Config.ore(Config.OreKind.LEAD);
-        Config.OreSettings coal =
-                Config.ore(Config.OreKind.COAL);
-        Config.OreSettings titanium =
-                Config.ore(Config.OreKind.TITANIUM);
-        Config.OreSettings thorium =
-                Config.ore(Config.OreKind.THORIUM);
-        Config.OreSettings scrap =
-                Config.ore(Config.OreKind.SCRAP);
-
-        return new NoisePreset[]{
-                orePreset(Blocks.oreCopper, 101, copper, 125.0f),
-                orePreset(Blocks.oreLead, 211, lead, 120.0f),
-                orePreset(Blocks.oreCoal, 307, coal, 110.0f),
-                orePreset(Blocks.oreTitanium, 401, titanium, 105.0f),
-                orePreset(Blocks.oreThorium, 503, thorium, 105.0f),
-                orePreset(Blocks.oreScrap, 353, scrap, 110.0f)
-        };
-    }
-
-    private static NoisePreset orePreset(
+    public static NoisePreset orePreset(
             Block block,
             int seedOffset,
-            Config.OreSettings settings,
+            float scale,
+            float treshold,
+            float octaves,
+            float falloff,
             float richnessScale
     ) {
         return new NoisePreset(
                 block,
                 seedOffset,
-                (float) settings.scale(),
-                (float) settings.threshold(),
-                (float) settings.octaves(),
-                (float) settings.falloff(),
+                scale,
+                treshold,
+                octaves,
+                falloff,
                 0.0f,
                 0.0f,
                 richnessScale,
@@ -112,30 +91,101 @@ final class Ores {
     // The main pass: one noise field per ore over the whole map
     // ---------------------------------------------------------------------
 
-    static void generateOreNoise(
+    public static void generateOres(GenerationContext context, NoisePreset[] presets) {
+        for (NoisePreset preset : presets) {
+            Ores.generateOreNoise(context.seed(), context.centers(), preset);
+        }
+
+        Ores.ensureEveryHexHasEveryOre(
+                context.seed(),
+                context.random(),
+                context.centers(),
+                context.corrections(),
+                presets
+        );
+    }
+
+    private static void generateOreNoise(
             int seed,
             List<HexCenter> centers,
             NoisePreset preset
     ) {
+        Log.info("[EvictMapGenerator] Generating @: falloff=@ octaves=@ scale=@ treshold=@", preset.block(), preset.falloff(), preset.octaves(), preset.scale(), preset.threshold());
+
         int width = Vars.world.width();
         int height = Vars.world.height();
 
-        for (int y = 0; y < height; y++) {
-            for (int x = 0; x < width; x++) {
+        for (int yLoop = 0; yLoop < height; yLoop++) {
+            for (int xLoop = 0; xLoop < width; xLoop++) {
+                // java lambda functions dislike for loop indexes
+                int x = xLoop;
+                int y = yLoop;
+
                 Tile tile = Vars.world.tile(x, y);
 
+                if (tile == null ) { continue; }
+                BooleanSupplier passes = () -> {
+                    return Resources.passesThreshold(seed, preset, x, y);
+                };
+
+                // floor ores
                 if (
-                        tile == null
-                                || tile.block() != Blocks.air
-                                || !canCarryOreOverlay(tile)
-                                || !insideOreMask(x, y, centers)
+                    preset.block() instanceof OreBlock ore && !ore.wallOre
+                    && tile.block().isAir()
+                    && canCarryOreOverlay(tile)
+                    && insideOreMask(x, y, centers)
                 ) {
-                    continue;
+                    if (passes.getAsBoolean()) {
+                        tile.setOverlay(preset.block());
+                    }
                 }
 
-                if (Resources.passesThreshold(seed, preset, x, y)) {
-                    tile.setOverlay(preset.block());
+                // wall ores
+                if (
+                    preset.block() instanceof OreBlock ore && ore.wallOre
+                    && tile.block() == Config.planet.getWall()
+                ) {
+                    if (passes.getAsBoolean()) {
+                        boolean hasAirSides = false;
+
+                        for (int xOffset = -1; xOffset <= 1; xOffset ++) {
+                            for (int yOffset = -1; yOffset <= 1; yOffset ++) {
+                                if (xOffset == 0 && yOffset == 0) { continue; } // no direction
+                                if (!(xOffset == 0 || yOffset == 0)) { continue; } // diagonals
+                                Tile side = Vars.world.tile(x + xOffset, y + yOffset);
+                                if (side != null && side.block() == Blocks.air) {
+                                    hasAirSides = true;
+                                }
+                            }
+                        }
+
+                        if (hasAirSides) {
+                        tile.setOverlay(preset.block());
+                        }
+                    }
                 }
+
+                // custom floors
+                if(preset.block() instanceof Floor floor
+                    && insideOreMask(x, y, centers)
+                    && !(floor instanceof OreBlock)
+                    && tile.block() == Blocks.air
+                ) {
+                    if (passes.getAsBoolean()) {
+                        tile.setFloor(floor);
+                    }
+                }
+
+                // walls
+                if(preset.block() instanceof StaticWall wall
+                    && tile.block() == Blocks.air
+                    && insideOreMask(x, y, centers)
+                ) {
+                    if (passes.getAsBoolean()) {
+                        tile.setBlock(wall);
+                    }
+                }
+
             }
         }
     }
@@ -144,7 +194,7 @@ final class Ores {
     // Ore guarantees: tiny fallback only
     // ---------------------------------------------------------------------
 
-    static void ensureEveryHexHasEveryOre(
+    private static void ensureEveryHexHasEveryOre(
             int seed,
             Random random,
             List<HexCenter> centers,
@@ -153,6 +203,8 @@ final class Ores {
     ) {
         for (HexCenter center : centers) {
             for (NoisePreset preset : orePresets) {
+                if (!(preset.block() instanceof OreBlock ore && !ore.wallOre)) { continue; }
+
                 int existingTiles = countOreTiles(center, preset.block());
 
                 if (existingTiles >= MIN_ORE_TILES_PER_HEX) {
@@ -333,6 +385,7 @@ final class Ores {
             int y,
             List<HexCenter> centers
     ) {
+        // TODO: generalize masks between liquids and ores
         int closestDistanceSquared =
                 closestCenterDistanceSquared(x, y, centers);
 
@@ -342,7 +395,7 @@ final class Ores {
 
     @SuppressWarnings("BooleanMethodIsAlwaysInverted")
     private static boolean canCarryOreOverlay(Tile tile) {
-        return tile.floor() == Blocks.darksand
+        return tile.floor() == Config.planet.getFloor()
                 || tile.floor() == Blocks.darksandWater;
     }
 

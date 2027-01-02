@@ -20,7 +20,7 @@ import java.util.function.Function;
 
 public final class Attrition {
 
-    private static final float CORE_RADIUS_TILES = 40f;
+    private static final float CORE_RADIUS_TILES = Config.planet.getHexLayout().hexSize + 1;
     private static final float RANGE_INTERVAL_TICKS = 5f * 60f;
 
     // Unit type -> tier; filled lazily because vanilla content may not be loaded when this class is.

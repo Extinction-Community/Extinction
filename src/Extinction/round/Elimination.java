@@ -1,12 +1,12 @@
 // A team is out: it lost its last core, surrendered, or Extinction took its cores; and which team claims its players.
 package Extinction.round;
 
+import Extinction.Config;
 import Extinction.round.Hexes.HexSlot;
 
 import arc.func.Cons;
 import arc.util.Log;
 import mindustry.Vars;
-import mindustry.content.Blocks;
 import mindustry.game.Team;
 import mindustry.gen.Call;
 import mindustry.gen.Groups;
@@ -446,7 +446,7 @@ public final class Elimination {
             if (
                     !coreCapture.placeCore(
                             slot,
-                            Blocks.coreNucleus,
+                            Config.planet.getFallenCore(),
                             Teams.FALLEN_TEAM,
                             "surrender"
                     )
@@ -457,7 +457,7 @@ public final class Elimination {
         }
 
         Log.info(
-                "[EvictMapGenerator] Restored @ surrendered hexes with Fallen Nucleus cores.",
+                "[EvictMapGenerator] Restored @ surrendered hexes with Fallen cores.",
                 surrenderedSlots.size()
         );
     }

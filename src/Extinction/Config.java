@@ -3,6 +3,9 @@ package Extinction;
 
 import Extinction.shared.PropertiesFile;
 import Extinction.shared.PluginLog;
+import Extinction.planets.Erekir;
+import Extinction.planets.PlanetConfig;
+import Extinction.planets.Serpulo;
 import Extinction.round.Attrition;
 
 import arc.util.Log;
@@ -12,7 +15,6 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.Collection;
-import java.util.EnumMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Properties;
@@ -75,48 +77,8 @@ public final class Config {
     // Extinction terrain changes per tick: loaded and saved for the file, read by nothing (see GAMEPLAY.md).
     public static int extinctionTerrainChangesPerTick = 120;
 
-    // The strict half: walls, water, ores, the chat mirror's channels, and two values nothing reads.
-    // loadStrict() reads it in one go and stops at the first bad value; saveStrict() writes it, and only it.
-    // Two halves: one write for all keys would change the file after a bad value (docs/GAMEPLAY.md, "Properties-only settings").
-
-    // The six ores and the noise each starts with: scale, threshold, octaves, falloff.
-    // The keys are ore.<kind>.scale, .threshold, .octaves and .falloff - ore.copper.scale, for one.
-    public enum OreKind {
-        COPPER("copper", 29.94d, 0.82d, 3.10d, 0.13d),
-        LEAD("lead", 27.44d, 0.83d, 3.10d, 0.16d),
-        COAL("coal", 24.95d, 0.83d, 1.71d, 0.20d),
-        TITANIUM("titanium", 27.44d, 0.86d, 1.98d, 0.12d),
-        THORIUM("thorium", 29.94d, 0.88d, 2.20d, 0.14d),
-        SCRAP("scrap", 24.95d, 0.83d, 2.34d, 0.17d);
-
-        final String key;
-        final double defaultScale;
-        final double defaultThreshold;
-        final double defaultOctaves;
-        final double defaultFalloff;
-
-        OreKind(
-                String key,
-                double defaultScale,
-                double defaultThreshold,
-                double defaultOctaves,
-                double defaultFalloff
-        ) {
-            this.key = key;
-            this.defaultScale = defaultScale;
-            this.defaultThreshold = defaultThreshold;
-            this.defaultOctaves = defaultOctaves;
-            this.defaultFalloff = defaultFalloff;
-        }
-    }
-
-    public record OreSettings(
-            double scale,
-            double threshold,
-            double octaves,
-            double falloff
-    ) {
-    }
+    // Planet
+    public static PlanetConfig planet = new Serpulo();
 
     public record WaterSettings(
             double patchAttemptsPerHex,
@@ -168,22 +130,6 @@ public final class Config {
                     DEFAULT_WATER_LARGE_PATCH_CHANCE_PERCENT,
                     DEFAULT_WATER_LARGE_PATCH_TILES
             );
-
-    private static final EnumMap<OreKind, OreSettings> oreSettings =
-            new EnumMap<>(OreKind.class);
-    static {
-        for (OreKind kind : OreKind.values()) {
-            oreSettings.put(
-                    kind,
-                    new OreSettings(
-                            kind.defaultScale,
-                            kind.defaultThreshold,
-                            kind.defaultOctaves,
-                            kind.defaultFalloff
-                    )
-            );
-        }
-    }
 
     private Config() {
     }
@@ -360,34 +306,6 @@ public final class Config {
                     )
             );
 
-            for (OreKind kind : OreKind.values()) {
-                OreSettings current = ore(kind);
-
-                setOreSettings(
-                        kind,
-                        readDouble(
-                                properties,
-                                oreProperty(kind, "scale"),
-                                current.scale()
-                        ),
-                        readDouble(
-                                properties,
-                                oreProperty(kind, "threshold"),
-                                current.threshold()
-                        ),
-                        readDouble(
-                                properties,
-                                oreProperty(kind, "octaves"),
-                                current.octaves()
-                        ),
-                        readDouble(
-                                properties,
-                                oreProperty(kind, "falloff"),
-                                current.falloff()
-                        )
-                );
-            }
-
             readChatLogSettings(properties);
 
             setBannedBlockNames(
@@ -407,8 +325,7 @@ public final class Config {
                     compactWaterSettings(),
                     Config.extinctionTerrainChangesPerTick,
                     compactUnitBuildSpeedSettings(),
-                    compactBannedBlockSettings(),
-                    compactOreSettings()
+                    compactBannedBlockSettings()
             );
         } catch (Exception exception) {
             Log.err(
@@ -490,10 +407,6 @@ public final class Config {
         }
     }
 
-    public static OreSettings ore(OreKind kind) {
-        return oreSettings.get(kind);
-    }
-
     public static String compactWallSettings() {
         return "full-wall=" + formatPercent(fullWallPercent)
                 + "%, small-wall=" + formatPercent(smallWallPercent)
@@ -515,31 +428,6 @@ public final class Config {
                 + "% at "
                 + waterSettings.largePatchTiles()
                 + " tiles";
-    }
-
-    public static String compactOreSettings() {
-        StringBuilder result = new StringBuilder();
-
-        for (OreKind kind : OreKind.values()) {
-            if (!result.isEmpty()) {
-                result.append("; ");
-            }
-
-            result.append(compactOreSettings(kind));
-        }
-
-        return result.toString();
-    }
-
-    public static String compactOreSettings(OreKind kind) {
-        OreSettings ore = ore(kind);
-
-        return kind.key
-                + "(scale=" + formatNumber(ore.scale())
-                + ", threshold=" + formatNumber(ore.threshold())
-                + ", octaves=" + formatNumber(ore.octaves())
-                + ", falloff=" + formatNumber(ore.falloff())
-                + ")";
     }
 
     private static void setWallPercentages(
@@ -610,28 +498,6 @@ public final class Config {
                 normalPatchTiles,
                 largePatchChancePercent,
                 largePatchTiles
-        );
-    }
-
-    private static void setOreSettings(
-            OreKind kind,
-            double possiblyInvalidScale,
-            double possiblyInvalidThreshold,
-            double possiblyInvalidOctaves,
-            double possiblyInvalidFalloff
-    ) {
-        if (kind == null) {
-            throw new IllegalArgumentException("Ore kind is required.");
-        }
-
-        double scale = validatePositiveFinite(kind.key + " scale", possiblyInvalidScale);
-        double threshold = validateRange(kind.key + " threshold", possiblyInvalidThreshold, 0d, 1d);
-        double octaves = validatePositiveFinite(kind.key + " octaves", possiblyInvalidOctaves);
-        double falloff = validateRange(kind.key + " falloff", possiblyInvalidFalloff, 0d, 1d);
-
-        oreSettings.put(
-                kind,
-                new OreSettings(scale, threshold, octaves, falloff)
         );
     }
 
@@ -880,27 +746,6 @@ public final class Config {
                 Integer.toString(waterSettings.largePatchTiles())
         );
 
-        for (OreKind kind : OreKind.values()) {
-            OreSettings ore = ore(kind);
-
-            properties.setProperty(
-                    oreProperty(kind, "scale"),
-                    Double.toString(ore.scale())
-            );
-            properties.setProperty(
-                    oreProperty(kind, "threshold"),
-                    Double.toString(ore.threshold())
-            );
-            properties.setProperty(
-                    oreProperty(kind, "octaves"),
-                    Double.toString(ore.octaves())
-            );
-            properties.setProperty(
-                    oreProperty(kind, "falloff"),
-                    Double.toString(ore.falloff())
-            );
-        }
-
         try (FileOutputStream output = new FileOutputStream(FILE)) {
             properties.store(output, COMMENT);
         } catch (IOException exception) {
@@ -909,10 +754,6 @@ public final class Config {
                     exception
             );
         }
-    }
-
-    private static String oreProperty(OreKind kind, String field) {
-        return "ore." + kind.key + "." + field;
     }
 
     private static String formatPercent(double value) {

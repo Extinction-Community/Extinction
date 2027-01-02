@@ -76,8 +76,7 @@ import Extinction.discord.DiscordFormat;
 public class ExtinctionPlugin extends Plugin {
 
     // Declared first because the systems below depend on the hub/worker role.
-    private final boolean matchServer =
-            "true".equals(System.getProperty("evict.duelWorker"));
+    private final boolean matchServer = "true".equals(System.getProperty("evict.duelWorker"));
 
     private final Seeds seeds = new Seeds();
 
@@ -91,13 +90,14 @@ public class ExtinctionPlugin extends Plugin {
     private final ModerationHistory moderationHistory = new ModerationHistory(playerDb);
     private final AdminSync adminSync = new AdminSync();
 
-    // The round on the hex map. Each is handed the ones above it; bootstrap() introduces those that call each
+    // The round on the hex map. Each is handed the ones above it; bootstrap()
+    // introduces those that call each
     // other in a circle.
     private final RoundTime roundTime = new RoundTime();
     private final Hexes hexes = new Hexes();
     private final CoreCapture coreCapture = new CoreCapture(roundTime, hexes);
-    private final Teams teams =
-            new Teams(seeds, roundTime, hexes, coreCapture, this::isMatchSpectator, this::isLockedOrHeld);
+    private final Teams teams = new Teams(seeds, roundTime, hexes, coreCapture, this::isMatchSpectator,
+            this::isLockedOrHeld);
     private final Elimination elimination = new Elimination(roundTime, hexes, coreCapture, teams);
 
     private final Referee referee = new Referee();
@@ -106,48 +106,42 @@ public class ExtinctionPlugin extends Plugin {
 
     private final Attrition attrition = new Attrition(roundTime, hexes);
 
-    private final Invites invites =
-            new Invites(roundTime, teams, elimination);
+    private final Invites invites = new Invites(roundTime, teams, elimination);
 
-    private final RoundEnd roundEnd =
-            new RoundEnd(roundTime, hexes, teams, elimination, referee, this::handleVictory);
+    private final RoundEnd roundEnd = new RoundEnd(roundTime, hexes, teams, elimination, referee, this::handleVictory);
 
-    // The late-game collapse. Driven by the round clock alone; there is no command that starts it.
-    private final ExtinctionWave extinctionWave =
-            new ExtinctionWave(roundTime, hexes, coreCapture, elimination, roundEnd);
+    // The late-game collapse. Driven by the round clock alone; there is no command
+    // that starts it.
+    private final ExtinctionWave extinctionWave = new ExtinctionWave(roundTime, hexes, coreCapture, elimination,
+            roundEnd);
 
     private final FullAssault fullAssault = new FullAssault(roundTime, hexes);
 
     private final BuildCheckpoints buildCheckpoints = new BuildCheckpoints(roundTime);
 
-    private final TrainingRestart trainingRestart =
-            new TrainingRestart(seeds, roundTime, hexes, teams, referee);
+    private final TrainingRestart trainingRestart = new TrainingRestart(seeds, roundTime, hexes, teams, referee);
 
     /**
      * Hub-only Discord chat mirror (one channel for the hub, one per worker
      * port). Constructed on a worker too, but never started there - a worker
      * reports its chat through its chat.log file instead.
      */
-    private final ChatLogReporter chatLogReporter =
-            new ChatLogReporter();
+    private final ChatLogReporter chatLogReporter = new ChatLogReporter();
 
     /** Worker only: where captured chat lines go for the hub to relay. */
-    private final ChatLogFile chatLogFile =
-            new ChatLogFile();
+    private final ChatLogFile chatLogFile = new ChatLogFile();
 
     /**
      * Captures chat, commands, joins and leaves for the chat mirror. The sink
      * is the only difference between the roles: the hub queues lines for
      * Discord directly, a worker appends them to its chat.log.
      */
-    private final ChatLogCapture chatLogCapture =
-            new ChatLogCapture(
-                    matchServer ? chatLogFile::append : chatLogReporter::hubLine
-            );
+    private final ChatLogCapture chatLogCapture = new ChatLogCapture(
+            matchServer ? chatLogFile::append : chatLogReporter::hubLine);
 
-    // The hub's match worker pool; inert on a worker (its copied settings blank the ip).
-    private final Matches matches =
-            new Matches(playtime, matchHistory, this::seedBan, chatLogReporter);
+    // The hub's match worker pool; inert on a worker (its copied settings blank the
+    // ip).
+    private final Matches matches = new Matches(playtime, matchHistory, this::seedBan, chatLogReporter);
 
     private final Metrics metrics = new Metrics(matches);
 
@@ -160,17 +154,16 @@ public class ExtinctionPlugin extends Plugin {
      * /ban works on the hub and on a match server; a worker's ban is applied
      * locally and forwarded to the hub, which owns bans.
      */
-    private final BanMenu banMenu =
-            new BanMenu(storedPlayers, !matchServer, this::seedBan);
+    private final BanMenu banMenu = new BanMenu(storedPlayers, !matchServer, this::seedBan);
 
-    private final MapGenerator mapGenerator =
-            new MapGenerator();
+    private final MapGenerator mapGenerator = new MapGenerator();
 
     private final Restart restart = new Restart(matches, roundTime);
 
-    // Hub-only live status message in Discord; constructed on a worker too, but only the hub starts it.
-    private final DiscordStatus discordStatus =
-            new DiscordStatus(leaderboard, roundTime, extinctionWave, matches, restart);
+    // Hub-only live status message in Discord; constructed on a worker too, but
+    // only the hub starts it.
+    private final DiscordStatus discordStatus = new DiscordStatus(leaderboard, roundTime, extinctionWave, matches,
+            restart);
 
     // Hub-only ban log; constructed on a worker too, but only the hub starts it.
     private final BanLog banLog = new BanLog();
@@ -184,13 +177,11 @@ public class ExtinctionPlugin extends Plugin {
      * Evasion about a banned account's new address. It writes no line of its own:
      * the lock's lines (locked, locked account joined, freed) are the only ones.
      */
-    private final VpnScan vpnScan =
-            new VpnScan(
-                    banLog::logVpnHit,
-                    banLog::logVpnTest,
-                    banLog::isConfigured,
-                    storedPlayers::findPlayerInfoByUuid
-            );
+    private final VpnScan vpnScan = new VpnScan(
+            banLog::logVpnHit,
+            banLog::logVpnTest,
+            banLog::isConfigured,
+            storedPlayers::findPlayerInfoByUuid);
 
     /**
      * The lock itself, both roles: what a locked account cannot do, and who
@@ -213,13 +204,11 @@ public class ExtinctionPlugin extends Plugin {
      * Hub only: the decision at the door - a first join through a VPN is
      * parked until its verdict is in and locked when the verdict says so.
      */
-    private final LockGate lockGate =
-            new LockGate(
-                    playerLock,
-                    vpnScan,
-                    teams::assignLocked,
-                    teams::releaseLocked
-            );
+    private final LockGate lockGate = new LockGate(
+            playerLock,
+            vpnScan,
+            teams::assignLocked,
+            teams::releaseLocked);
 
     // /free: the in-game way to free a locked account, with /ban's picker UX.
     private final FreeMenu freeMenu = new FreeMenu(playerLock);
@@ -230,7 +219,8 @@ public class ExtinctionPlugin extends Plugin {
     /**
      * What a banned player reads: the ban plus the Discord invite to appeal it.
      * Every ban kick goes through it, on the hub and on a match server, and it
-     * refuses a banned player's later join attempts - on the hub also telling Evasion.
+     * refuses a banned player's later join attempts - on the hub also telling
+     * Evasion.
      */
     private final BanScreen banScreen = new BanScreen(matchServer ? null : refusal -> this.evasion.refused(refusal));
 
@@ -254,7 +244,8 @@ public class ExtinctionPlugin extends Plugin {
     // Hub only: a banned address or account that tries again is written up; a banned account's new address is banned.
     private final Evasion evasion = new Evasion(bans, vpnScan, banScreen, banLog::logEvasion);
 
-    // Turns a Discord /ban or /unban into an ordinary ban, widened, kicked, synced, announced and logged like any other.
+    // Turns a Discord /ban or /unban into an ordinary ban, widened, kicked, synced,
+    // announced and logged like any other.
     private final RemoteBan remoteBan = new RemoteBan(bans);
 
     // Discord's /search and /info: stored players by name, and one account's card with its moderation history.
@@ -282,8 +273,7 @@ public class ExtinctionPlugin extends Plugin {
      * to the hub. Without the forward the ban lives only in this worker's
      * throwaway admin store and is lifted again by the next sync.
      */
-    private final WorkerBans workerBans =
-            new WorkerBans(referee, banScreen);
+    private final WorkerBans workerBans = new WorkerBans(referee, banScreen);
 
     /** Bans anyone using a filtered word in chat or in their name. */
     private final WordFilter wordFilter = new WordFilter(!matchServer, this::seedBan, banScreen);
@@ -292,7 +282,8 @@ public class ExtinctionPlugin extends Plugin {
     public void init() {
         bootstrap();
 
-        // Both roles: a banned player who comes back reads the appeal link; the ban button asks /ban's reason.
+        // Both roles: a banned player who comes back reads the appeal link; the ban
+        // button asks /ban's reason.
         banScreen.install();
         banMenu.install();
         warnings.install();
@@ -310,8 +301,10 @@ public class ExtinctionPlugin extends Plugin {
             // only sticks if the hub hears about it.
             workerBans.install();
         } else {
-            // Hub only: bring every existing match-server folder onto the current server jar, so no worker
-            // starts on an old version. The folders are not deleted instead: their logs would go with them.
+            // Hub only: bring every existing match-server folder onto the current server
+            // jar, so no worker
+            // starts on an old version. The folders are not deleted instead: their logs
+            // would go with them.
             MatchFolder.refreshJars();
 
             // Hub only: the next round stays on the Extinction map.
@@ -325,8 +318,10 @@ public class ExtinctionPlugin extends Plugin {
             // widens them, writes the list the workers read, and logs them.
             bans.install();
 
-            // Hub only: whether a new account arrives through a VPN. The lookup starts at the
-            // connect packet (account known, join not counted yet), so the verdict is in before the join.
+            // Hub only: whether a new account arrives through a VPN. The lookup starts at
+            // the
+            // connect packet (account known, join not counted yet), so the verdict is in
+            // before the join.
             vpnScan.start();
             Events.on(mindustry.game.EventType.ConnectPacketEvent.class, event -> {
                 if (event.connection != null && event.packet != null) {
@@ -352,18 +347,17 @@ public class ExtinctionPlugin extends Plugin {
 
             Log.info(
                     "[EvictMapGenerator] World loaded. Generating Evict terrain with seed @.",
-                    seed
-            );
+                    seed);
 
             try {
-                // A world load: the world the server sends already carries the terrain. The per-tile
+                // A world load: the world the server sends already carries the terrain. The
+                // per-tile
                 // sync on top of it dropped players with "(error)" at a match's end.
                 generate(seed, false);
             } catch (Exception exception) {
                 Log.err(
                         "[EvictMapGenerator] Generation failed.",
-                        exception
-                );
+                        exception);
             }
         });
 
@@ -416,20 +410,16 @@ public class ExtinctionPlugin extends Plugin {
 
             // On the hub: a player who is mid-match is bounced straight back to
             // their worker instead of being onboarded into the FFA round.
-            if (
-                    !matchServer
-                            && matches.tryReturnToActiveMatch(event.player)
-            ) {
+            if (!matchServer
+                    && matches.tryReturnToActiveMatch(event.player)) {
                 return;
             }
 
             // On a match server anyone who is not a rostered participant is a
             // /spectate spectator: park them on derelict (no cores) and skip the
             // normal FFA onboarding so they only watch.
-            if (
-                    matchServer
-                            && !referee.isParticipant(event.player.uuid())
-            ) {
+            if (matchServer
+                    && !referee.isParticipant(event.player.uuid())) {
                 guarded("spectator assign", () -> teams.assignSpectator(event.player));
                 guarded("duelWorker join", () -> referee.handlePlayerJoin(event.player));
                 referee.announceSpectator(event.player);
@@ -446,7 +436,7 @@ public class ExtinctionPlugin extends Plugin {
             // Hub: the lock gate looks at the join first. A locked account
             // stays on the Fallen team; a first join through a VPN is parked
             // until its verdict is in; everyone else is onboarded right away.
-            boolean[] onboardNow = {true};
+            boolean[] onboardNow = { true };
 
             if (!matchServer) {
                 guarded("lock gate", () -> onboardNow[0] = lockGate.handlePlayerJoin(event.player));
@@ -479,9 +469,11 @@ public class ExtinctionPlugin extends Plugin {
             // First, so the managers below already see pause-corrected time.
             roundTime.updatePauseTracking();
 
-            // The referee scrubs blueprints queued during a disconnect pause; it must run in
+            // The referee scrubs blueprints queued during a disconnect pause; it must run
+            // in
             // this trigger because it fires even while the game is paused.
-            if (matchServer) workerBans.update();
+            if (matchServer)
+                workerBans.update();
             referee.update();
 
             // Both roles: a worker follows the hub's lock list, and locked
@@ -516,7 +508,8 @@ public class ExtinctionPlugin extends Plugin {
         });
 
         // After plugin joins: a name already banned stays out of the mirror.
-        Events.on(mindustry.game.EventType.PlayerChatEvent.class, e -> chatLogCapture.handleRawMessage(e.player, e.message));
+        Events.on(mindustry.game.EventType.PlayerChatEvent.class,
+                e -> chatLogCapture.handleRawMessage(e.player, e.message));
         Events.on(PlayerJoin.class, e -> mutes.handlePlayerJoin(e.player));
         Events.on(PlayerLeave.class, e -> warnings.handlePlayerLeave(e.player));
         Events.on(PlayerLeave.class, e -> mutes.handlePlayerLeave(e.player));
@@ -528,8 +521,10 @@ public class ExtinctionPlugin extends Plugin {
         );
     }
 
-    // One account into the ban system, on either role. The hub's Bans widens, kicks, syncs, announces and logs
-    // it; a match server applies it at once and forwards it to the hub, which does all of that there.
+    // One account into the ban system, on either role. The hub's Bans widens,
+    // kicks, syncs, announces and logs
+    // it; a match server applies it at once and forwards it to the hub, which does
+    // all of that there.
     private void seedBan(Bans.Request request) {
         if (request == null || request.isEmpty()) {
             return;
@@ -552,17 +547,20 @@ public class ExtinctionPlugin extends Plugin {
         Config.load();
         adminSync.load();
 
-        // A match server reads the hub's player database, two folders up from duel-workers/duel-<port>/, so
-        // /info, /top and /history show real numbers there. It never writes: the hub stays the single
-        // writer. Set before start(), which would otherwise create a throwaway database here.
+        // A match server reads the hub's player database, two folders up from
+        // duel-workers/duel-<port>/, so
+        // /info, /top and /history show real numbers there. It never writes: the hub
+        // stays the single
+        // writer. Set before start(), which would otherwise create a throwaway database
+        // here.
         if (matchServer) {
             playerDb.useHubDatabase(
-                    new java.io.File("../../config/evict-players.db")
-            );
+                    new java.io.File("../../config/evict-players.db"));
         }
 
         playerDb.start();
-        if (!matchServer) banLog.start();
+        if (!matchServer)
+            banLog.start();
 
         // Freeze first; the mirror still sees ordinary word-filter hits.
         banMenu.freeze.install();
@@ -578,8 +576,7 @@ public class ExtinctionPlugin extends Plugin {
             // The worker's session bookkeeping is published in status.properties
             // for the hub to credit, so match time counts as playtime.
             referee.setPlaytimeSource(
-                    playtime::sessionPlaytimeSnapshot
-            );
+                    playtime::sessionPlaytimeSnapshot);
 
             // After the word filter: a blocked message must be gone before
             // the ranked routing can deliver it to the spectators.
@@ -588,8 +585,7 @@ public class ExtinctionPlugin extends Plugin {
             // A finished ranked match must show up on the Discord ladder now,
             // not whenever its slow refresh comes round.
             leaderboard.setEloChangeListener(
-                    discordStatus::markLadderStale
-            );
+                    discordStatus::markLadderStale);
         }
 
         Rules.apply();
@@ -610,7 +606,8 @@ public class ExtinctionPlugin extends Plugin {
         // No locked account in any /play picker (an invite is a
         // menu, which the lock's command gate cannot refuse).
         playMenu.excludeFromPickers(player -> playerLock.isLocked(player.uuid()) || warnings.busy(player));
-        Extinction.commands.Player.register(handler, playMenu, spectateMenu, roundEnd, roundTime, historyMenu, playerStats, leaderboard, fullAssault, invites, trainingRestart, buildCheckpoints);
+        Extinction.commands.Player.register(handler, playMenu, spectateMenu, roundEnd, roundTime, historyMenu,
+                playerStats, leaderboard, fullAssault, invites, trainingRestart, buildCheckpoints);
 
         // On a match server, replace vanilla /t so a ranked match can invert it
         // for casting admins. The hub keeps vanilla /t untouched. Registering
@@ -630,16 +627,19 @@ public class ExtinctionPlugin extends Plugin {
                 // so connected clients only see the new terrain via the per-tile sync.
                 seed -> generate(seed, true),
                 matchServer ? null : chatLogReporter,
-                matches, roundTime, teams, playerStats, restart, matchServer ? null : banLog, matchServer ? null : discordStatus, matchServer ? null : playerLock, matchServer ? null : bans, storedPlayers, matchServer ? null : discordCommands, matchServer ? null : vpnScan, mutes, warnings
-        );
+                matches, roundTime, teams, playerStats, restart, matchServer ? null : banLog,
+                matchServer ? null : discordStatus, matchServer ? null : playerLock, matchServer ? null : bans,
+                storedPlayers, matchServer ? null : discordCommands, matchServer ? null : vpnScan, mutes, warnings);
     }
 
-    // One round from a seed: the map, then every part's beginRound. syncToClients is false inside a world
-    // load - the world the server sends already carries the terrain, and the per-tile sync on top of it
-    // dropped players with "(error)" at a match's end - and true only for console 'oregen gen', in place.
+    // One round from a seed: the map, then every part's beginRound. syncToClients
+    // is false inside a world
+    // load - the world the server sends already carries the terrain, and the
+    // per-tile sync on top of it
+    // dropped players with "(error)" at a match's end - and true only for console
+    // 'oregen gen', in place.
     private void generate(long seed, boolean syncToClients) {
-        MapGenerator.GeneratedRound round =
-                mapGenerator.generate(seed, syncToClients);
+        MapGenerator.GeneratedRound round = mapGenerator.generate(seed, syncToClients);
 
         mapGenerator.refreshWorldIndexes();
 
@@ -663,8 +663,7 @@ public class ExtinctionPlugin extends Plugin {
         // is framed by the hub's start/end embeds instead.
         if (!matchServer) {
             chatLogReporter.hubLine(
-                    "🌍 A new round has started (seed " + seed + ")."
-            );
+                    "🌍 A new round has started (seed " + seed + ").");
         }
 
         Log.info(
@@ -674,9 +673,7 @@ public class ExtinctionPlugin extends Plugin {
                 round.filledHexes(),
                 round.normalHexes(),
                 round.repairedConnectivityEdges(),
-                round.resources().compact(),
-                teams.compactStatus()
-        );
+                teams.compactStatus());
     }
 
     /**
@@ -692,7 +689,10 @@ public class ExtinctionPlugin extends Plugin {
         roundEnd.handleRoundVictory(winner, seeds, chatLogReporter, restart);
     }
 
-    /** On the hub, a locked account - or one still waiting for its verdict - stays on Fallen. */
+    /**
+     * On the hub, a locked account - or one still waiting for its verdict - stays
+     * on Fallen.
+     */
     private boolean isLockedOrHeld(Player player) {
         return !matchServer
                 && player != null
@@ -708,16 +708,17 @@ public class ExtinctionPlugin extends Plugin {
                 && !referee.isParticipant(player.uuid());
     }
 
-    // Runs one player-event handler isolated: a throwing listener would otherwise silently skip
-    // every handler after it (and the vanilla ones), so the failure is logged with its stage instead.
+    // Runs one player-event handler isolated: a throwing listener would otherwise
+    // silently skip
+    // every handler after it (and the vanilla ones), so the failure is logged with
+    // its stage instead.
     private static void guarded(String stage, Runnable handler) {
         try {
             handler.run();
         } catch (Exception exception) {
             PluginLog.err(
                     "Player event handler '" + stage + "' failed.",
-                    exception
-            );
+                    exception);
         }
     }
 }

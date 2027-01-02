@@ -2,7 +2,6 @@
 package Extinction.round;
 
 import Extinction.matches.MatchMode;
-
 import arc.struct.ObjectMap;
 import arc.util.Log;
 import mindustry.Vars;
@@ -49,6 +48,9 @@ public final class Rules {
     }
 
     private static void applyStateRules() {
+        // apply default planet rules
+        Extinction.Config.planet.getPlanet().applyRules(Vars.state.rules);
+
         // -Dgod-mode=true gives every team cheats and infinite resources, for development.
         boolean isGodMode = System.getProperty("god-mode", "false").equals("true");
         if (isGodMode) Log.info("God Mode enabled");
@@ -59,6 +61,7 @@ public final class Rules {
         Vars.state.rules.waves = false;
         Vars.state.rules.winWave = 0;
         Vars.state.rules.pvp = true;
+        Vars.state.rules.fog = false;
         Vars.state.rules.pvpAutoPause = false; // (we implement our own)
         Vars.state.rules.canGameOver = false;
         Vars.state.rules.reactorExplosions = false;
@@ -71,6 +74,9 @@ public final class Rules {
         Vars.state.rules.buildSpeedMultiplier = 1.4f;
         Vars.state.rules.unitBuildSpeedMultiplier = 1.0f;
         Vars.state.rules.cleanupDeadTeams = false;
+
+        // adjust no build zones
+        Vars.state.rules.enemyCoreBuildRadius = Hexes.HEX_ZONE_RADIUS * Vars.tilesize;
 
         // Neoplastic ships with no unit cap and a player can roll its id; see docs/GAMEPLAY.md, Teams.
         Team.neoplastic.ignoreUnitCap = false;
@@ -131,12 +137,15 @@ public final class Rules {
 
         /*
          * Vanilla calculates the final cap from the base rule plus the team's
-         * accumulated per-building modifiers. Increase all three vanilla core
-         * blocks for future captures and adjust already existing cores once.
+         * accumulated per-building modifiers. Increase every core block for
+         * future captures and adjust already existing cores once.
          */
         Blocks.coreShard.unitCapModifier += additional;
         Blocks.coreFoundation.unitCapModifier += additional;
         Blocks.coreNucleus.unitCapModifier += additional;
+        Blocks.coreBastion.unitCapModifier += additional;
+        Blocks.coreCitadel.unitCapModifier += additional;
+        Blocks.coreAcropolis.unitCapModifier += additional;
 
         for (Team team : Team.all) {
             int existingCoreCount = team.data().cores.size;
